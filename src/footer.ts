@@ -1,5 +1,6 @@
 import COPY from "./copy.json";
-import { jst } from "./data.ts";
+import { hm, md, weekday } from "./charts.ts";
+import { type Data, days, jst } from "./data.ts";
 
 const SOCIALS = [
 	[
@@ -10,7 +11,8 @@ const SOCIALS = [
 ] as const;
 
 const { footer, pages, ui } = COPY;
-const COLUMNS: [string, [string, string][]][] = [
+type Column = [string, [string, string][]];
+const COLUMNS: Column[] = [
 	[
 		footer.site,
 		[
@@ -40,19 +42,8 @@ const COLUMNS: [string, [string, string][]][] = [
 			["/llms.txt", "llms.txt"],
 		],
 	],
-	[
-		"1zworks",
-		[
-			["https://1zworks.com", footer.works],
-			["https://1z.md/", footer.blog],
-			["https://zoidium.1zworks.com", "Zoidium"],
-			["https://path.1zworks.com", "OpenPath"],
-			["https://agent-shader.1zworks.com", "agent-shader"],
-		],
-	],
 ];
 
-const ARROW = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10M7 17 17 7"/></svg>`;
 const UP = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7M12 19V5"/></svg>`;
 
 const updated = (time: number) => {
@@ -60,19 +51,29 @@ const updated = (time: number) => {
 	return `<time datetime="${new Date(time).toISOString()}">${ui.updated} ${date.replace("-", "/")} ${clock}</time>`;
 };
 
-export const renderFooter = (time: number | null) => `<footer>
+const latest = (data: Data): Column => [
+	footer.latest,
+	days(data)
+		.filter((d) => d.minutes)
+		.slice(0, 5)
+		.map((d) => [
+			`/sleep/${d.date}`,
+			`${md(d.date)}（${weekday(d.date)}）<small>${hm(d.minutes)}</small>`,
+		]),
+];
+
+export const renderFooter = (data: Data | null) => `<footer>
 <div class="map"><div><a class="mark" href="/">1zsleep</a><div class="social">${SOCIALS.map(
 	([name, href, path]) =>
 		`<a href="${href}" aria-label="${name}" title="${name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></a>`,
 ).join("")}</div></div>
-${COLUMNS.map(
-	([title, list]) =>
-		`<div><h2>${title}</h2><ul>${list
-			.map(
-				([href, label]) =>
-					`<li><a href="${href}">${label}${href.startsWith("https:") ? ARROW : ""}</a></li>`,
-			)
-			.join("")}</ul></div>`,
-).join("\n")}</div>
-<div class="end"><span><i>©</i> 2026 1zworks</span>${time ? updated(time) : ""}<a href="#top">${UP}${footer.top}</a></div>
+${[...COLUMNS, ...(data?.sleeps.length ? [latest(data)] : [])]
+	.map(
+		([title, list]) =>
+			`<div><h2>${title}</h2><ul>${list
+				.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`)
+				.join("")}</ul></div>`,
+	)
+	.join("\n")}</div>
+<div class="end"><span><i>©</i> 2026 1zworks</span>${data ? updated(Date.parse(data.updatedAt)) : ""}<a href="#top">${UP}${footer.top}</a></div>
 </footer>`;

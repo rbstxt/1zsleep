@@ -1,4 +1,5 @@
 import COPY from "./copy.json";
+import type { Data } from "./data.ts";
 import { renderFooter } from "./footer.ts";
 import { imagePath } from "./seo.ts";
 import { SEARCH_HELP, SITE } from "./site.ts";
@@ -109,7 +110,7 @@ footer{padding-bottom:2.5rem;font-size:.875rem}
 .map{display:grid;grid-template-columns:1.2fr repeat(4,1fr);gap:2.5rem 1.5rem;padding-top:3rem;border-top:1px solid var(--line)}
 .map h2{margin-bottom:.5rem;color:var(--dim);font-size:.8125rem;font-weight:400}
 .map ul{padding:0;list-style:none;white-space:nowrap}.map li a{display:inline-flex;align-items:center;gap:.25rem;padding:.1875rem 0}
-.map li svg,.end svg{width:.875rem;height:.875rem;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.end svg{width:.875rem;height:.875rem;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mark{font-size:1.75rem;font-weight:500;line-height:1.2;letter-spacing:-.03em}.mark:hover{text-decoration:none}
 .social{display:flex;gap:.25rem;margin:.75rem 0 0 -.5625rem}.social a{display:grid;place-items:center;width:2.25rem;height:2.25rem;color:var(--dim)}.social a:hover{color:var(--fg)}.social svg{width:1.125rem;fill:currentColor}
 .end i{font:1em system-ui,sans-serif}.end{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.5rem;margin-top:3rem;color:var(--dim);font-size:.8125rem}
@@ -163,6 +164,7 @@ export type Shell = {
 	ld: object;
 	/** 更新のたびに変わる値。貼られた画像が古いまま残らないように付ける */
 	version: number | null;
+	data: Data | null;
 	summary?: string | undefined;
 	/** 検索結果に出すか */
 	index: boolean;
@@ -219,7 +221,7 @@ ${FONT}
 <main>
 ${p.body}
 </main>
-${renderFooter(p.version)}
+${renderFooter(p.data)}
 </body>
 </html>`;
 }
