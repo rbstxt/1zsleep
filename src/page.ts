@@ -106,7 +106,7 @@ button,.btn{font:inherit;font-size:.8125rem;border:0;border-radius:0;padding:0;b
 button:hover,.btn:hover{opacity:.7}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:44rem){
-.top,main{padding-inline:1rem}.top{flex-wrap:wrap;padding-top:.75rem}.top nav{width:100%;padding-bottom:2px;overflow-x:auto;white-space:nowrap}
+.top,main{padding-inline:1rem}.top{flex-wrap:wrap;row-gap:1rem;padding-top:1rem}.top nav{width:100%;padding-bottom:2px;overflow-x:auto;white-space:nowrap}
 section,.links a{grid-template-columns:minmax(0,1fr)}section{margin-top:2.5rem}.text{gap:0}
 .side{flex-direction:row;flex-wrap:wrap;align-items:center;gap:0 1rem}.side h2{margin-right:auto}
 dl,.measures{grid-template-columns:1fr 1fr}
