@@ -6,6 +6,15 @@
 		"data": "データ",
 		"docs": "ドキュメント"
 	},
+	"footer": {
+		"site": "サイト",
+		"developers": "開発者向け",
+		"data": "データ",
+		"allData": "データ一覧",
+		"works": "作品",
+		"blog": "ブログ",
+		"top": "トップへ戻る"
+	},
 	"pages": {
 		"home": {
 			"title": "1zsleep",

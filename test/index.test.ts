@@ -252,6 +252,19 @@ it("serves every page as HTML and Markdown, with one title each", async () => {
 		expect((await get(path)).status, path).toBe(404);
 });
 
+it("ends every page with a footer whose own links all open", async () => {
+	for (const path of ["/", "/docs/mcp", "/nope"]) {
+		const footer = (await (await get(path)).text()).split("<footer>")[1]!;
+		expect(footer, path).toContain('href="https://github.com/rbstxt/1zsleep" aria-label="GitHub"');
+		const own = [...footer.matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]!);
+		expect(own.length).toBeGreaterThan(10);
+		const bad = (await Promise.all(own.map(async (p) => [p, (await get(p)).status]))).filter(
+			([, status]) => status !== 200,
+		);
+		expect(bad).toEqual([]);
+	}
+});
+
 it("tells search engines what to index, once per page", async () => {
 	for (const [path, to] of [
 		["/sleep/", "/sleep"],

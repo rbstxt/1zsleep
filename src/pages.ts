@@ -24,7 +24,6 @@ import {
 	days,
 	duration,
 	isDate,
-	jst,
 	jstIso,
 	period,
 	recent,
@@ -99,18 +98,6 @@ const key = (list: Day[]) =>
 
 const link = (href: string, title: string, text: string) =>
 	`<a href="${href}">${title}<span>${text}</span></a>`;
-const links = (updated = "") =>
-	`<section class="foot">${[
-		["/calendar", COPY.pages.calendar.title],
-		["/data", COPY.pages.data.title],
-		["/docs", "API"],
-		["/docs/mcp", COPY.pages.mcp.title],
-		["/docs/cli", COPY.pages.cli.title],
-		["/docs/skill", COPY.pages.skill.title],
-		["/about", COPY.pages.about.title],
-	]
-		.map(([href, title]) => `<a href="${href}">${title}</a>`)
-		.join("")}${updated}</section>`;
 
 // ---- 数値の見せ方 ----
 
@@ -173,7 +160,7 @@ const home: Page = {
 	},
 	html: (c) => {
 		const last = c.data?.sleeps.at(-1);
-		if (!c.data || !last) return `${empty}${panel(links())}`;
+		if (!c.data || !last) return empty;
 		const p = period(last);
 		const [h, m] = [Math.floor(p.minutes / 60), p.minutes % 60];
 		const list = days(c.data);
@@ -192,9 +179,6 @@ ${panel(
 				facts(keys.map((k) => [COPY.metrics[k][0]!, metric(r, k)])),
 			)
 		: "",
-	links(
-		`<time datetime="${c.data.updatedAt}">${ui.updated} ${jst(Date.parse(c.data.updatedAt)).slice(5, 16).replace("T", " ").replace("-", "/")}</time>`,
-	),
 )}`;
 	},
 	md: ({ data }) => homeMd(data),
@@ -581,8 +565,7 @@ export const renderMissing = () =>
 		path: "/404",
 		title: "ページが見つかりません",
 		description: "このURLのページはありません。",
-		body:
-			intro("ページが見つかりません", "URLを確かめるか、下のページから探してください。") + links(),
+		body: intro("ページが見つかりません", "URLを確かめるか、下のページから探してください。"),
 		alternate: "/sitemap.md",
 		version: null,
 		index: false,

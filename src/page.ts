@@ -1,4 +1,5 @@
 import COPY from "./copy.json";
+import { renderFooter } from "./footer.ts";
 import { imagePath } from "./seo.ts";
 import { SEARCH_HELP, SITE } from "./site.ts";
 
@@ -16,7 +17,7 @@ a{color:inherit;text-decoration:none}
 p{margin:0}
 small{font-size:.75rem;color:var(--dim)}
 .dim{color:var(--dim)}
-.top,main{max-width:66rem;margin:0 auto;padding-inline:1.5rem}
+.top,main,footer{max-width:66rem;margin:0 auto;padding-inline:1.5rem}
 .top{display:flex;align-items:center;gap:0 1.5rem;min-height:4rem}
 .top nav,.seg{display:flex;gap:1.25rem}.top nav a,.seg a{color:var(--dim);padding:.25rem 0}
 .top a:hover,.seg a:hover{text-decoration:none}@media(hover:hover){.top nav a:hover,.seg a:hover{color:var(--fg)}}
@@ -80,8 +81,6 @@ tbody tr:hover,tr:target{background:var(--fill)}
 .one .ticks{color:var(--dim);font-size:.75rem;margin:.375rem 0 .5rem}.one .ticks b:first-child{transform:none}.one .ticks b:last-child{transform:translateX(-100%)}
 .more{margin-top:.5rem;color:var(--dim);font-size:.8125rem}
 .note{margin-bottom:1rem;color:var(--dim);font-size:.8125rem}
-.foot{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;color:var(--dim)}
-.foot time{margin-left:auto}
 .links a{display:grid;grid-template-columns:var(--side) 1fr;gap:0 2rem;padding:.375rem 0}.links span{color:var(--dim)}
 .links{display:block}
 .acto{display:grid;grid-template-columns:3rem 1fr;gap:.25rem .5rem}
@@ -106,8 +105,19 @@ ul{margin:0;padding-left:1.25em}
 button,.btn{font:inherit;font-size:.8125rem;border:0;border-radius:0;padding:0;background:none;color:var(--fg);text-decoration:underline;text-underline-offset:.25em;cursor:pointer}
 button:hover,.btn:hover{opacity:.7}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+footer{padding-bottom:2.5rem;font-size:.875rem}
+.map{display:grid;grid-template-columns:1.2fr repeat(4,1fr);gap:2.5rem 1.5rem;padding-top:3rem;border-top:1px solid var(--line)}
+.map h2{margin-bottom:.5rem;color:var(--dim);font-size:.8125rem;font-weight:400}
+.map ul{padding:0;list-style:none;white-space:nowrap}.map li a{display:inline-flex;align-items:center;gap:.25rem;padding:.1875rem 0}
+.map li svg,.end svg{width:.875rem;height:.875rem;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mark{display:block;width:6.5rem}.mark svg{display:block;fill:currentColor}
+.social{display:flex;gap:.25rem;margin:.75rem 0 0 -.5625rem}.social a{display:grid;place-items:center;width:2.25rem;height:2.25rem;color:var(--dim)}.social a:hover{color:var(--fg)}.social svg{width:1.125rem;fill:currentColor}
+.end i{font:1em system-ui,sans-serif}.end{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.5rem;margin-top:3rem;color:var(--dim);font-size:.8125rem}
+.end a{display:inline-flex;align-items:center;gap:.375rem;margin-left:auto;padding:.25rem 0}.end a:hover{color:var(--fg);text-decoration:none}.end svg{stroke:currentColor}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 @media(max-width:44rem){
-.top,main{padding-inline:1rem}.top{flex-wrap:wrap;row-gap:1rem;padding-top:1rem}.top nav{width:100%;padding-bottom:2px;overflow-x:auto;white-space:nowrap}
+.map{grid-template-columns:1fr 1fr;padding-top:2.5rem}.map>:first-child{grid-column:1/-1}.end time{order:-1;width:100%}.map li a{padding:.375rem 0}
+.top,main,footer{padding-inline:1rem}.top{flex-wrap:wrap;row-gap:1rem;padding-top:1rem}.top nav{width:100%;padding-bottom:2px;overflow-x:auto;white-space:nowrap}
 section,.links a{grid-template-columns:minmax(0,1fr)}section{margin-top:2.5rem}.text{gap:0}
 .side{flex-direction:row;flex-wrap:wrap;align-items:center;gap:0 1rem}.side h2{margin-right:auto}
 dl,.measures{grid-template-columns:1fr 1fr}
@@ -209,6 +219,7 @@ ${FONT}
 <main>
 ${p.body}
 </main>
+${renderFooter(p.version)}
 </body>
 </html>`;
 }
