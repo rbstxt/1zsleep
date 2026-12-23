@@ -156,6 +156,12 @@ function meanClock(times: number[]): { time: string | null; deviation: number | 
 const mean = (list: number[]) =>
 	list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null;
 
+/** 直近 n 日に起きた睡眠。古い順 */
+export function recent(data: Data, n: number): Sleep[] {
+	const from = days(data)[Math.min(n, days(data).length) - 1]?.date ?? "";
+	return data.sleeps.filter((s) => dayOf(Date.parse(s.end)) >= from);
+}
+
 /** 直近 n 日の集計。長さは分、時刻は JST */
 export function stats(list: Day[], n: number) {
 	const target = list.slice(0, n);

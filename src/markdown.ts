@@ -71,6 +71,8 @@ export const DOCS: [string, string, string][] = [
 	["GET", "/api/days?from=2026-12-17&to=2026-12-23", "日ごとの記録。from と to は省略可。新しい順"],
 	["GET", "/api/days/2026-12-21", "1日分の記録"],
 	["GET", "/api/stats?days=7", "平均、中央値、就寝と起床の時刻、時間帯と曜日の集計。days は 1–365"],
+	["GET", "/api/rhythm?days=30", "周期、1日のずれ、規則性、エントロピー、睡眠負債、相関などの指標"],
+	["GET", "/api/forecast", "次の睡眠の予想と、過去にさかのぼって測った平均誤差"],
 	["GET", "/api/health", "稼働状況と最終更新"],
 	["GET", "/sleep.csv", "CSV。from と to で絞れる"],
 	["GET", "/sleep.ics", "カレンダー購読用"],
@@ -101,7 +103,7 @@ ${DOCS.map(([m, p, d]) => `| ${m} | \`${p}\` | ${d} |`).join("\n")}
 ${CLI_RUN}
 \`\`\`
 
-\`latest\`、\`day\`、\`days\`、\`stats\`、\`csv\`、\`health\`。結果は JSON で、\`--text\` を付けると短い文になります。
+\`latest\`、\`day\`、\`days\`、\`stats\`、\`rhythm\`、\`forecast\`、\`csv\`、\`health\`。結果は JSON で、\`--text\` を付けると短い文になります。
 
 ## SKILL
 
@@ -115,7 +117,7 @@ ${SKILL_ADD}
 ${MCP_ADD}
 \`\`\`
 
-ツール: \`get_latest_sleep\`、\`list_sleep_days\`、\`get_sleep_stats\`
+ツール: \`get_latest_sleep\`、\`list_sleep_days\`、\`get_sleep_stats\`、\`get_sleep_rhythm\`、\`forecast_next_sleep\`
 
 ## 記録の決め方
 
@@ -140,7 +142,7 @@ export function docsBody(): string {
 <p><a href="/openapi.json">OpenAPI</a></p>
 <h2>CLI</h2>
 <pre><code class="language-sh">${CLI_RUN}</code></pre>
-<p>latest、day、days、stats、csv、health</p>
+<p>latest、day、days、stats、rhythm、forecast、csv、health</p>
 <h2>SKILL</h2>
 <pre><code class="language-sh">${SKILL_ADD}</code></pre>
 <h2>MCP</h2>
@@ -171,6 +173,8 @@ ${summary(data)}
 - [OpenAPI](${SITE}/openapi.json): API の仕様
 - [最後の睡眠](${SITE}/api/latest): JSON
 - [日ごとの記録](${SITE}/api/days): JSON
+- [リズム](${SITE}/api/rhythm): 周期、ずれ、規則性などの JSON
+- [次の睡眠の予想](${SITE}/api/forecast): JSON
 - [MCP サーバー](${SITE}/mcp): Streamable HTTP
 - [CLI](${SITE}/cli.mjs): \`${CLI_RUN}\`
 - [SKILL](${SITE}/.well-known/agent-skills/read-sleep/SKILL.md): \`${SKILL_ADD}\`

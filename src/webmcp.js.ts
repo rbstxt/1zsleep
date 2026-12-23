@@ -5,6 +5,8 @@ const PATHS: Record<string, string> = {
 	get_latest_sleep: "/api/latest",
 	list_sleep_days: "/api/days",
 	get_sleep_stats: "/api/stats",
+	get_sleep_rhythm: "/api/rhythm",
+	forecast_next_sleep: "/api/forecast",
 };
 const list = tools.map(({ name, title, description, inputSchema, outputSchema }) => ({
 	name,

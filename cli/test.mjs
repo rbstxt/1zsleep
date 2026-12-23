@@ -39,6 +39,8 @@ void test("requests the right URL", async () => {
 			"/api/days?from=2026-01-01&to=2026-01-02",
 		],
 		[["stats", "--days", "30"], "/api/stats?days=30"],
+		[["rhythm", "--days", "60"], "/api/rhythm?days=60"],
+		[["forecast"], "/api/forecast"],
 	];
 	for (const [args, url] of urls) {
 		const { out } = await run.apply(null, args);

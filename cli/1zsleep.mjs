@@ -12,6 +12,8 @@ Commands:
   day <YYYY-MM-DD>               One day
   days [--from D] [--to D]       Every day in a range, newest first
   stats [--days N]               Averages over the last N days (1-365, default 7)
+  rhythm [--days N]              Period, drift, regularity, entropy, debt and more (default 30)
+  forecast                       Next sleep, with a range and the past average error
   csv [--from D] [--to D]        Same range as CSV
   health                         Whether the data is current
 
@@ -29,6 +31,8 @@ const COMMANDS = {
 	day: [],
 	days: ["from", "to"],
 	stats: ["days"],
+	rhythm: ["days"],
+	forecast: [],
 	csv: ["from", "to"],
 	health: [],
 };
@@ -106,6 +110,8 @@ function parse(argv) {
 		day: `/api/days/${rest[0]}`,
 		days: "/api/days",
 		stats: "/api/stats",
+		rhythm: "/api/rhythm",
+		forecast: "/api/forecast",
 		csv: "/sleep.csv",
 		health: "/api/health",
 	}[command];

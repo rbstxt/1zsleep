@@ -8,8 +8,10 @@ import {
 	duration,
 	jst,
 	period,
+	recent,
 	stats,
 } from "./data.ts";
+import { type Forecast, forecast, type Rhythm, rhythm } from "./rhythm.ts";
 import {
 	CLI_RUN,
 	DESCRIPTION,
@@ -124,7 +126,9 @@ dd small{margin-left:.5em}
 .hours{display:grid;grid-template-columns:repeat(24,1fr);gap:clamp(1px,.4vw,3px)}
 .hours small{display:block;height:1.25rem;margin-top:.25rem}
 .cell{display:flex;align-items:flex-end;height:6rem;background:radial-gradient(circle,var(--dot) .75px,transparent 1px) 0 0/6px 6px}
-.cell i{width:100%;background:var(--fg)}
+.cell i{width:100%;background:var(--fg)}.cell .low{background:var(--dim)}
+.wave{grid-template-columns:repeat(29,1fr)}
+.next p{display:flex;align-items:baseline;gap:1rem;margin:.75rem 0 .25rem;font-size:1.375rem}.next b{font-weight:400;font-size:2rem}.next span{color:var(--dim)}
 table{width:100%;border-collapse:collapse}
 th,td{padding:.375rem 0;font-weight:400;text-align:right;white-space:nowrap}
 th{text-align:left}
@@ -159,6 +163,58 @@ dl{grid-template-columns:1fr 1fr}.get{grid-template-columns:1fr}
 const FONT = `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400&display=swap">`;
 const TOP = `<header class="top"><a href="/"><svg viewBox="0 0 18 22" aria-hidden="true" fill="currentColor"><path d="M4 0h14v6H4zM0 8h13v6H0zM7 16h11v6H7z"/></svg>1zsleep</a><a href="/docs">API</a><a href="/llms.txt">llms.txt</a></header>`;
+
+const signed = (v: number, f: (n: number) => string) => `${v < 0 ? "−" : "+"}${f(Math.abs(v))}`;
+
+function forecastHtml(f: Forecast | null): string {
+	if (!f) return "";
+	return `<section class="next"><h2>次の睡眠の予想</h2><p><span>${f.bedtime.slice(5, 10).replace("-", "/")}</span><b>${clock(f.bedtime)}–${clock(f.wakeTime)}</b><span>${hm(f.minutes)}</span></p>
+<small>就寝 ${clock(f.bedtimeEarliest)}〜${clock(f.bedtimeLatest)}、平均誤差 ${hm(f.backtest.bedtimeErrorMinutes)}（${f.backtest.count}回）</small></section>`;
+}
+
+/** 数理指標。言葉だけで伝わりにくいものは、触れると説明が出る */
+function rhythmHtml(r: Rhythm | null): string {
+	if (!r) return "";
+	const max = Math.max(...r.periodogram.map((p) => p.power));
+	const top = r.periodogram.find((p) => p.power === max);
+	const facts: [string, string, string][] = [
+		["周期", `${r.periodHours.toFixed(1)}h`, "寝起きの波の中で一番強い周期"],
+		["1日のずれ", signed(r.driftMinutesPerDay, hm), "周期と24時間の差"],
+		["規則性", String(r.regularityIndex), "24時間後も同じ状態だった割合。100で毎日同じ、0で半々"],
+		["中央時刻", r.midSleepTime, "睡眠の真ん中の平均時刻"],
+		["安定度 IS", r.interdailyStability.toFixed(2), "日ごとの波の揃い方。0から1"],
+		["変動度 IV", r.intradailyVariability.toFixed(2), "1日の中での切り替わりの多さ"],
+		["就寝の集中度", r.bedtimeConcentration.toFixed(2), "1で毎日同じ時刻、0でばらばら"],
+		["起床の集中度", r.wakeTimeConcentration.toFixed(2), "1で毎日同じ時刻、0でばらばら"],
+		["標準偏差", hm(r.standardDeviationMinutes), "1回の睡眠の長さのばらつき"],
+		["変動係数", r.coefficientOfVariation.toFixed(2), "標準偏差 ÷ 平均"],
+		["四分位範囲", hm(r.interquartileRangeMinutes), "真ん中の半分が収まる幅"],
+		["歪度", r.skewness.toFixed(2), "正なら長く寝る日に、負なら短い日に偏る"],
+		["自己相関", r.lag1Autocorrelation.toFixed(2), "前回と今回の長さの相関"],
+		["起きた長さ→睡眠", r.awakeToSleepCorrelation.toFixed(2), "起きていた長さと次の睡眠の相関"],
+		[
+			"睡眠→起きた長さ",
+			r.sleepToAwakeCorrelation.toFixed(2),
+			"睡眠の長さと次に起きていた長さの相関",
+		],
+		[
+			"長さの傾向",
+			`${signed(r.trendMinutesPerDay, (n) => n.toFixed(1))}分/日`,
+			"睡眠の長さの増え方",
+		],
+		["睡眠負債", signed(r.sleepDebtMinutes, hm), "1日8時間に対する不足の合計"],
+		["寝ている割合", `${(r.asleepShare * 100).toFixed(1)}%`, "全部の時間のうち寝ていた割合"],
+		["エントロピー", `${r.hourEntropyBits.toFixed(2)}bit`, "寝る時間帯の散らばり。最大4.58"],
+		[
+			"土日のずれ",
+			r.weekendShiftMinutes === null ? "–" : signed(r.weekendShiftMinutes, hm),
+			"平日と土日の中央時刻の差",
+		],
+	];
+	return `<section><div class="head"><h2>周期</h2></div><div class="hours wave">${r.periodogram.map((p) => `<div title="${p.hours}時間"><span class="cell"><i${p === top ? "" : ' class="low"'} style="height:${pct(p.power / max)}"></i></span><small>${p.hours % 2 ? "" : p.hours}</small></div>`).join("")}</div></section>
+<dl>${facts.map(([k, v, t]) => `<div title="${t}"><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+`;
+}
 
 /** コピーのボタンだけ */
 export const APP_JS = `document.addEventListener("click",async(e)=>{
@@ -222,15 +278,15 @@ export function html(data: Data | null, rangeParam: string | null = null): strin
 <h1>${h}<small>時間</small>${m ? `${m}<small>分</small>` : ""}</h1>
 <p>${clock(p.start)}–${clock(p.end)}</p></div>
 <div class="panel">
-<section><div class="head"><h2>睡眠時間</h2>${shown.some((d) => d.sleeps.some((s) => s.estimated)) ? '<span class="key"><i class="est"></i>推定</span>' : ""}<nav class="seg" aria-label="期間">${RANGES.map(([n, label]) => `<a href="/?days=${n}"${n === range ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav></div>
+${forecastHtml(forecast(data.sleeps))}<section><div class="head"><h2>睡眠時間</h2>${shown.some((d) => d.sleeps.some((s) => s.estimated)) ? '<span class="key"><i class="est"></i>推定</span>' : ""}<nav class="seg" aria-label="期間">${RANGES.map(([n, label]) => `<a href="/?days=${n}"${n === range ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav></div>
 ${columns(shown, s.averageMinutes)}</section>
 <dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
 <section><div class="head"><h2>時間帯</h2></div>${hours(s.asleepByHour)}</section>
-<section><div class="head"><h2>記録</h2></div>
+${rhythmHtml(rhythm(recent(data, range)))}<section><div class="head"><h2>記録</h2></div>
 <table><thead><tr><th scope="col"><span class="sr">日付</span></th><th scope="col" class="w">就寝</th><th scope="col" class="w">起床</th><th scope="col"><span class="ticks"><b style="left:0">18</b><b style="left:25%">0</b><b style="left:50%">6</b><b style="left:75%">12</b><b style="left:100%">18</b></span></th><th scope="col">睡眠</th><th scope="col" class="w">起きていた</th></tr></thead>
 <tbody>${shown.map((d) => row(d, data)).join("\n")}</tbody></table></section>
 <section class="get">
-<div class="files"><a class="btn" href="/sleep.csv?${q}" download="sleep.csv">CSV</a><a class="btn" href="/api/days?${q}">JSON</a><a class="btn" href="/api/stats?days=${range}">集計</a><a class="btn" href="webcal://sleep.1zworks.com/sleep.ics">カレンダー</a></div>
+<div class="files"><a class="btn" href="/sleep.csv?${q}" download="sleep.csv">CSV</a><a class="btn" href="/api/days?${q}">JSON</a><a class="btn" href="/api/stats?days=${range}">集計</a><a class="btn" href="/api/rhythm?days=${range}">リズム</a><a class="btn" href="/api/forecast">予想</a><a class="btn" href="webcal://sleep.1zworks.com/sleep.ics">カレンダー</a></div>
 <div><code>${curl}</code><button type="button" data-copy='${curl}'>コピー</button></div>
 <div><code>${mcp}</code><button type="button" data-copy="${mcp}">コピー</button></div>
 <div><code>${CLI_RUN}</code><button type="button" data-copy="${CLI_RUN}">コピー</button></div>
@@ -255,6 +311,10 @@ ${columns(shown, s.averageMinutes)}</section>
 <meta property="og:description" content="${last ? `${duration(period(last).minutes)} (${clock(last.start)}–${clock(last.end)})` : DESCRIPTION}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="${SITE}/">
+<meta property="og:image" content="${SITE}/og.png${data ? `?v=${Date.parse(data.updatedAt)}` : ""}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:locale" content="ja_JP">
 <meta name="agent:instructions" content="${SEARCH_HELP}">
 <meta name="agent:endpoint" content="${SITE}/.well-known/search?q={query}">
@@ -291,6 +351,10 @@ export function docsHtml(body: string): string {
 <meta property="og:title" content="1zsleep API">
 <meta property="og:description" content="${DOCS_DESCRIPTION}">
 <meta property="og:url" content="${SITE}/docs">
+<meta property="og:image" content="${SITE}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "TechArticle", headline: "1zsleep API", dateModified: DOCS_UPDATED, description: DOCS_DESCRIPTION, url: `${SITE}/docs`, inLanguage: "ja" })}</script>
 ${FONT}
 <style>${CSS}

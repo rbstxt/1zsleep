@@ -13,6 +13,7 @@ import {
 	publish,
 } from "./data.ts";
 import { docsBody, docsMd, homeMd, llms, llmsFull, search, sitemapMd } from "./markdown.ts";
+import { ogImage } from "./og.ts";
 import { APP_JS, docsHtml, html } from "./page.ts";
 import { SITE } from "./site.ts";
 import { WEBMCP } from "./webmcp.js.ts";
@@ -235,6 +236,14 @@ async function route(req: Request): Promise<Response> {
 			);
 		case "/api/stats":
 			return json(agents.getStats(await load(), Number(url.searchParams.get("days") ?? 7)));
+		case "/api/rhythm":
+			return json(agents.getRhythm(await load(), Number(url.searchParams.get("days") ?? 30)));
+		case "/api/forecast":
+			return json(agents.getForecast(await load()));
+		case "/og.png":
+			return new Response(await ogImage(await load()), {
+				headers: { "content-type": "image/png", "cache-control": "public, max-age=3600", ...CORS },
+			});
 		case "/api/health": {
 			const data = await load();
 			const status = !data

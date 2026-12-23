@@ -1,5 +1,6 @@
 import SKILL from "../skills/read-sleep/SKILL.md?raw";
-import { type Data, days, isDate, period, stats } from "./data.ts";
+import { type Data, days, isDate, period, recent, stats } from "./data.ts";
+import { forecast, rhythm } from "./rhythm.ts";
 import { summary } from "./markdown.ts";
 import { DESCRIPTION, SITE, VERSION } from "./site.ts";
 
@@ -31,9 +32,28 @@ export function listDays(data: Data | null, from?: string | null, to?: string | 
 }
 
 export function getStats(data: Data | null, n: number) {
+	return { updatedAt: data?.updatedAt ?? null, ...stats(data ? days(data) : [], count(n)) };
+}
+
+const count = (n: number) => {
 	if (!Number.isInteger(n) || n < 1 || n > 365)
 		throw new InputError("days must be an integer from 1 to 365");
-	return { updatedAt: data?.updatedAt ?? null, ...stats(data ? days(data) : [], n) };
+	return n;
+};
+
+export function getRhythm(data: Data | null, n: number) {
+	count(n);
+	const sleeps = data ? recent(data, n) : [];
+	return {
+		updatedAt: data?.updatedAt ?? null,
+		days: n,
+		sleepCount: sleeps.length,
+		rhythm: rhythm(sleeps),
+	};
+}
+
+export function getForecast(data: Data | null) {
+	return { updatedAt: data?.updatedAt ?? null, forecast: data ? forecast(data.sleeps) : null };
 }
 
 // ---- 仕様 ----
@@ -104,6 +124,110 @@ const statsSchema = obj({
 		description: "日曜から土曜までの平均",
 	},
 });
+const rhythmSchema = obj({
+	updatedAt,
+	days: int,
+	sleepCount: int,
+	rhythm: {
+		description: "10回分より少ないと null",
+		anyOf: [
+			obj({
+				periodHours: {
+					type: "number",
+					description: "最も強い周期 (h)。24 より長いと毎日後ろへずれる。20–30 で探す",
+				},
+				driftMinutesPerDay: { type: "integer", description: "周期から求めた1日あたりのずれ" },
+				periodStrength: {
+					type: "number",
+					description: "24時間の成分に対する、最も強い周期の強さの比",
+				},
+				regularityIndex: {
+					type: "integer",
+					description:
+						"24時間後も同じ状態だった割合 (Sleep Regularity Index)。100 で毎日同じ、0 で半々",
+				},
+				interdailyStability: { type: "number", description: "日ごとの安定度 IS (0–1)" },
+				intradailyVariability: { type: "number", description: "1日の中の切り替わりの多さ IV" },
+				bedtimeConcentration: { type: "number", description: "就寝時刻の集中度 R (0–1)" },
+				wakeTimeConcentration: { type: "number", description: "起床時刻の集中度 R (0–1)" },
+				midSleepTime: { type: "string", description: "睡眠の真ん中の平均時刻 HH:MM (JST)" },
+				midSleepConcentration: { type: "number", description: "睡眠の真ん中の集中度 R (0–1)" },
+				hourEntropyBits: {
+					type: "number",
+					description: "寝る時間帯のエントロピー。最大 4.585 で、どの時間も同じだけ寝ている",
+				},
+				asleepShare: { type: "number", description: "寝ていた時間の割合 (0–1)" },
+				sleepMinutesPer24h: { type: "integer", description: "24時間あたりの睡眠" },
+				sleepDebtMinutes: {
+					type: "integer",
+					description: "1日8時間に対する不足の合計。負なら余り",
+				},
+				meanMinutes: { type: "integer", description: "1回の睡眠の平均" },
+				standardDeviationMinutes: { type: "integer", description: "1回の睡眠の標準偏差" },
+				coefficientOfVariation: { type: "number", description: "変動係数" },
+				interquartileRangeMinutes: { type: "integer", description: "四分位範囲" },
+				skewness: { type: "number", description: "歪度" },
+				lag1Autocorrelation: { type: "number", description: "前回と今回の睡眠の長さの相関" },
+				trendMinutesPerDay: { type: "number", description: "睡眠の長さが1日あたりに増える分" },
+				awakeToSleepCorrelation: {
+					type: "number",
+					description: "起きていた長さと、その後の睡眠の長さの相関",
+				},
+				sleepMinutesPerAwakeHour: {
+					type: "number",
+					description: "1時間長く起きると増える睡眠の分",
+				},
+				sleepToAwakeCorrelation: {
+					type: "number",
+					description: "睡眠の長さと、その後に起きていた長さの相関",
+				},
+				weekendShiftMinutes: {
+					...nullable("integer"),
+					description: "平日に対する土日の睡眠の真ん中のずれ",
+				},
+				periodogram: {
+					type: "array",
+					items: obj({ hours: { type: "number" }, power: { type: "number" } }),
+					description: "18時間から32時間まで、周期ごとの強さ",
+				},
+			}),
+			{ type: "null" },
+		],
+	},
+});
+const at = (description: string) => ({ type: "string", format: "date-time", description });
+const forecastSchema = obj({
+	updatedAt,
+	forecast: {
+		description: "次の睡眠の予想。記録が足りないと null",
+		anyOf: [
+			obj({
+				bedtime: at("予想の就寝 (JST)"),
+				bedtimeEarliest: at("早い場合 (10%点)"),
+				bedtimeLatest: at("遅い場合 (90%点)"),
+				wakeTime: at("予想の起床 (JST)"),
+				minutes: int,
+				minutesLow: int,
+				minutesHigh: int,
+				backtest: obj({
+					count: { ...int, description: "過去にさかのぼって答え合わせした回数" },
+					bedtimeErrorMinutes: { ...int, description: "就寝の平均誤差" },
+					plainMedianErrorMinutes: { ...int, description: "中央値だけで予想した時の平均誤差" },
+					minutesError: { ...int, description: "長さの平均誤差" },
+					rangeHitRate: { type: "number", description: "早い場合と遅い場合の間に入った割合" },
+				}),
+			}),
+			{ type: "null" },
+		],
+	},
+});
+const daysParam = (value: number) => ({
+	name: "days",
+	in: "query",
+	required: false,
+	description: "直近の日数",
+	schema: { ...int, minimum: 1, maximum: 365, default: value },
+});
 const op = (
 	operationId: string,
 	summaryText: string,
@@ -150,16 +274,17 @@ export const openapi = {
 			"getSleepStats",
 			"平均、中央値、就寝と起床の時刻、時間帯と曜日の集計",
 			{ 200: ok("集計", statsSchema), 400: bad },
-			[
-				{
-					name: "days",
-					in: "query",
-					required: false,
-					description: "直近の日数",
-					schema: { ...int, minimum: 1, maximum: 365, default: 7 },
-				},
-			],
+			[daysParam(7)],
 		),
+		"/api/rhythm": op(
+			"getSleepRhythm",
+			"周期、ずれ、規則性、相関などの数理指標",
+			{ 200: ok("リズム", rhythmSchema), 400: bad },
+			[daysParam(30)],
+		),
+		"/api/forecast": op("getSleepForecast", "次の睡眠の予想と、過去の当たり具合", {
+			200: ok("予想", forecastSchema),
+		}),
 		"/api/health": op("getHealth", "稼働状況", {
 			200: ok(
 				"稼働状況",
@@ -324,6 +449,28 @@ export const tools = [
 		outputSchema: statsSchema,
 		annotations: readOnly,
 	},
+	{
+		name: "get_sleep_rhythm",
+		title: "Sleep rhythm",
+		description:
+			"Get mathematical measures of the sleep rhythm: dominant period and daily drift, periodogram, regularity index, interdaily stability, circular concentration, entropy, sleep debt against 8 hours, variability, autocorrelation, trend and awake-sleep correlation.",
+		inputSchema: {
+			type: "object",
+			properties: { days: { type: "integer", minimum: 1, maximum: 365, default: 30 } },
+			additionalProperties: false,
+		},
+		outputSchema: rhythmSchema,
+		annotations: readOnly,
+	},
+	{
+		name: "forecast_next_sleep",
+		title: "Next sleep forecast",
+		description:
+			"Forecast the next bedtime, wake time and length from past sleeps, with an 80% range and the average error measured on past data. A guess, not a record.",
+		inputSchema: none,
+		outputSchema: forecastSchema,
+		annotations: readOnly,
+	},
 ];
 
 const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
@@ -373,6 +520,9 @@ export function mcp(msg: unknown, data: Data | null): Json | null {
 					value = listDays(data, str(args.from), str(args.to));
 				else if (params.name === "get_sleep_stats")
 					value = getStats(data, (args.days as number | undefined) ?? 7);
+				else if (params.name === "get_sleep_rhythm")
+					value = getRhythm(data, (args.days as number | undefined) ?? 30);
+				else if (params.name === "forecast_next_sleep") value = getForecast(data);
 				else return failure(id, -32602, `Unknown tool: ${String(params.name)}`);
 				return result(id, {
 					content: [{ type: "text", text: JSON.stringify(value) }],
