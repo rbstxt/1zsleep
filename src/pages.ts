@@ -55,12 +55,15 @@ type Page = {
 };
 
 const { ui } = COPY;
-const intro = (title: string, lead = "") =>
-	`<div class="intro"><h1>${title}</h1>${lead ? `<p>${lead}</p>` : ""}</div>`;
+const intro = (title: string, lead = "", extra = "") =>
+	`<div class="intro"><div><h1>${title}</h1>${lead ? `<p>${lead}</p>` : ""}</div>${extra}</div>`;
 const panel = (...parts: string[]) =>
 	`<div class="panel">\n${parts.filter(Boolean).join("\n")}\n</div>`;
 const section = (title: string, body: string, extra = "") =>
-	`<section${body ? "" : ' class="title"'}><div class="head"><h2>${title}</h2>${extra}</div>${body}</section>`;
+	`<section><div class="side"><h2>${title}</h2>${extra}</div><div>${body}</div></section>`;
+/** 文だけの短い段 */
+const text = (title: string, body: string): string =>
+	`<section class="text"><h2>${title}</h2><div>${body}</div></section>`;
 const note = (s: string) => `<p class="note">${s}</p>`;
 const facts = (list: [string, string][]) =>
 	`<dl>${list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
@@ -70,7 +73,7 @@ const table = (head: string[], rows: string[][]) =>
 	`<table class="left"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map(([first, ...rest]) => `<tr><th scope="row">${first}</th>${rest.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 const mdTable = (head: string[], rows: string[][]) =>
 	[head, head.map(() => "---"), ...rows].map((r) => `| ${r.join(" | ")} |`).join("\n");
-const empty = `<div class="hero dots"><h1>${ui.noRecord}</h1></div>`;
+const empty = `<div class="hero"><h1>${ui.noRecord}</h1></div>`;
 
 /** 表示する日数。365 は「すべて」 */
 const RANGES: [number, string][] = [
@@ -80,6 +83,9 @@ const RANGES: [number, string][] = [
 	[365, ui.all],
 ];
 const rangeOf = (c: Context) => RANGES.find(([n]) => String(n) === c.days)?.[0] ?? 30;
+/** 図の保存。暗い表示のときは app.js が暗い版に変える */
+const save = (name: string, range?: number) =>
+	`<span class="save">${["svg", "png"].map((type) => `<a href="/charts/${name}.${type}${range ? `?days=${range}` : ""}" download="1zsleep-${name.replace("/", "-")}.${type}" aria-label="${type.toUpperCase()}で保存">${type.toUpperCase()}</a>`).join("")}</span>`;
 const seg = (path: string, range: number) =>
 	`<nav class="seg" aria-label="期間">${RANGES.map(([n, label]) => `<a href="${path}?days=${n}"${n === range ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
 const key = (list: Day[]) =>
@@ -89,15 +95,18 @@ const key = (list: Day[]) =>
 
 const link = (href: string, title: string, text: string) =>
 	`<a href="${href}">${title}<span>${text}</span></a>`;
-const LINKS = `<section class="links">${[
-	link("/calendar", COPY.pages.calendar.title, COPY.cards.calendar),
-	link("/data", COPY.pages.data.title, COPY.cards.data),
-	link("/docs", "API", COPY.cards.api),
-	link("/docs/mcp", COPY.pages.mcp.title, COPY.cards.mcp),
-	link("/docs/cli", COPY.pages.cli.title, COPY.cards.cli),
-	link("/docs/skill", COPY.pages.skill.title, COPY.cards.skill),
-	link("/about", COPY.pages.about.title, COPY.cards.about),
-].join("")}</section>`;
+const links = (updated = "") =>
+	`<section class="foot">${[
+		["/calendar", COPY.pages.calendar.title],
+		["/data", COPY.pages.data.title],
+		["/docs", "API"],
+		["/docs/mcp", COPY.pages.mcp.title],
+		["/docs/cli", COPY.pages.cli.title],
+		["/docs/skill", COPY.pages.skill.title],
+		["/about", COPY.pages.about.title],
+	]
+		.map(([href, title]) => `<a href="${href}">${title}</a>`)
+		.join("")}${updated}</section>`;
 
 // ---- 数値の見せ方 ----
 
@@ -145,8 +154,8 @@ const at = (iso: string) => `${md(iso)} ${clock(iso)}`;
 
 function nextSleep(f: MethodForecast | undefined, title: string): string {
 	if (!f) return section(title, `<p class="note">${COPY.forecast.none}</p>`);
-	return `<section class="next"><h2>${title}</h2><p><span>${md(f.bedtime)}</span><b>${clock(f.bedtime)}–${clock(f.wakeTime)}</b><span>${hm(f.minutes)}</span></p>
-<small>就寝 ${at(f.bedtimeEarliest)}〜${at(f.bedtimeLatest)}、誤差 中央値${hm(f.backtest.bedtimeMedianErrorMinutes)}・平均${hm(f.backtest.bedtimeErrorMinutes)}（${f.backtest.count}回）</small></section>`;
+	return `<section class="next"><h2>${title}</h2><div><p><span>${md(f.bedtime)}</span><b>${clock(f.bedtime)}–${clock(f.wakeTime)}</b><span>${hm(f.minutes)}</span></p>
+<small>就寝 ${at(f.bedtimeEarliest)}〜${at(f.bedtimeLatest)}、誤差 中央値${hm(f.backtest.bedtimeMedianErrorMinutes)}・平均${hm(f.backtest.bedtimeErrorMinutes)}（${f.backtest.count}回）</small></div></section>`;
 }
 
 const datasetLd = ({ data }: Context) => {
@@ -185,27 +194,28 @@ const home: Page = {
 	},
 	html: (c) => {
 		const last = c.data?.sleeps.at(-1);
-		if (!c.data || !last) return `${empty}${panel(LINKS)}`;
+		if (!c.data || !last) return `${empty}${panel(links())}`;
 		const p = period(last);
 		const [h, m] = [Math.floor(p.minutes / 60), p.minutes % 60];
 		const list = days(c.data);
 		const r = rhythm(recent(c.data, 30));
 		const keys: Metric[] = ["periodHours", "driftMinutesPerDay", "regularityIndex", "midSleepTime"];
-		return `<div class="hero dots"><time datetime="${c.data.updatedAt}">${ui.updated} ${jst(Date.parse(c.data.updatedAt)).slice(5, 16).replace("T", " ").replace("-", "/")}</time>
+		const shown = list.slice(0, 14);
+		return `<div class="hero"><p>${md(p.end)} ${weekday(p.end.slice(0, 10))}</p>
 <h1>${h}<small>時間</small>${m ? `${m}<small>分</small>` : ""}</h1>
 <p>${clock(p.start)}–${clock(p.end)}</p></div>
 ${panel(
-	nextSleep(c.forecasts()[0], `<a href="/forecast">次の睡眠の${COPY.nav.forecast}</a>`),
-	section(
-		`<a href="/sleep">${COPY.pages.sleep.title}</a>`,
-		columns(list.slice(0, 14), stats(list, 14).averageMinutes),
-		key(list.slice(0, 14)),
-	),
+	`<section class="wide">${columns(shown, stats(list, 14).averageMinutes)}<div class="under">${key(shown)}${save("lengths", 14)}</div></section>`,
+	nextSleep(c.forecasts()[0], `<a href="/forecast">次の睡眠</a>`),
 	r
-		? section(`<a href="/rhythm">${COPY.pages.rhythm.title}</a>`, "") +
-				facts(keys.map((k) => [COPY.metrics[k][0]!, metric(r, k)]))
+		? section(
+				`<a href="/rhythm">${COPY.pages.rhythm.title}</a>`,
+				facts(keys.map((k) => [COPY.metrics[k][0]!, metric(r, k)])),
+			)
 		: "",
-	LINKS,
+	links(
+		`<time datetime="${c.data.updatedAt}">${ui.updated} ${jst(Date.parse(c.data.updatedAt)).slice(5, 16).replace("T", " ").replace("-", "/")}</time>`,
+	),
 )}`;
 	},
 	md: ({ data }) => homeMd(data),
@@ -221,25 +231,28 @@ const sleep: Page = {
 		const shown = list.slice(0, range);
 		const s = stats(list, range);
 		const spread = (v: number | null) => (v === null ? "" : `<small>±${hm(v)}</small>`);
-		return `${intro(COPY.pages.sleep.title, COPY.pages.sleep.lead)}${panel(
+		return `${intro(COPY.pages.sleep.title, COPY.pages.sleep.lead, seg("/sleep", range))}${panel(
 			section(
 				COPY.sleep.lengths,
 				columns(shown, s.averageMinutes),
-				`${key(shown)}${seg("/sleep", range)}`,
+				`${key(shown)}${save("lengths", range)}`,
 			),
-			facts([
-				["平均", hm(s.averageMinutes)],
-				["中央値", hm(s.medianMinutes)],
-				["最短", hm(s.shortestMinutes)],
-				["最長", hm(s.longestMinutes)],
-				["平均就寝", (s.averageBedtime ?? "–") + spread(s.bedtimeDeviationMinutes)],
-				["平均起床", (s.averageWakeTime ?? "–") + spread(s.wakeTimeDeviationMinutes)],
-				["起きていた平均", s.averageAwakeMinutes === null ? "–" : hm(s.averageAwakeMinutes)],
-				["起きていた最長", s.longestAwakeMinutes === null ? "–" : hm(s.longestAwakeMinutes)],
-			]),
-			section(COPY.sleep.hours, hours(s.asleepByHour)),
-			section(COPY.sleep.weekdays, weekdays(s.averageByWeekday)),
-			section(COPY.sleep.records, records(shown, c.data)),
+			section(
+				COPY.sleep.facts,
+				facts([
+					["平均", hm(s.averageMinutes)],
+					["中央値", hm(s.medianMinutes)],
+					["最短", hm(s.shortestMinutes)],
+					["最長", hm(s.longestMinutes)],
+					["平均就寝", (s.averageBedtime ?? "–") + spread(s.bedtimeDeviationMinutes)],
+					["平均起床", (s.averageWakeTime ?? "–") + spread(s.wakeTimeDeviationMinutes)],
+					["起きていた平均", s.averageAwakeMinutes === null ? "–" : hm(s.averageAwakeMinutes)],
+					["起きていた最長", s.longestAwakeMinutes === null ? "–" : hm(s.longestAwakeMinutes)],
+				]),
+			),
+			section(COPY.sleep.hours, hours(s.asleepByHour), save("hours", range)),
+			section(COPY.sleep.weekdays, weekdays(s.averageByWeekday), save("weekdays", range)),
+			section(COPY.sleep.records, records(shown, c.data), save("records", range)),
 		)}`;
 	},
 	md: ({ data }) => homeMd(data, 365, "/sleep", COPY.pages.sleep),
@@ -251,16 +264,24 @@ const rhythmPage: Page = {
 		if (!c.data?.sleeps.length) return empty;
 		const range = rangeOf(c);
 		const r = rhythm(recent(c.data, range));
-		return `${intro(COPY.pages.rhythm.title, COPY.pages.rhythm.lead)}${panel(
+		return `${intro(COPY.pages.rhythm.title, COPY.pages.rhythm.lead, seg("/rhythm", range))}${panel(
 			section(
 				COPY.rhythm.actogram,
 				note(COPY.rhythm.actogramNote) + actogram(c.data, days(c.data).slice(0, range)),
-				seg("/rhythm", range),
+				save("actogram", range),
 			),
-			r ? section(COPY.rhythm.period, note(COPY.rhythm.periodNote) + periodogram(r)) : "",
 			r
-				? section(COPY.rhythm.measures, "") +
-						`<dl class="measures">${METRICS.map(([k, f]) => `<div><dt>${COPY.metrics[k][0]}</dt><dd>${f(r)}</dd><p>${COPY.metrics[k][1]}</p></div>`).join("")}</dl>`
+				? section(
+						COPY.rhythm.period,
+						note(COPY.rhythm.periodNote) + periodogram(r),
+						save("period", range),
+					)
+				: "",
+			r
+				? section(
+						COPY.rhythm.measures,
+						`<dl class="measures">${METRICS.map(([k, f]) => `<div><dt>${COPY.metrics[k][0]}</dt><dd>${f(r)}</dd><p>${COPY.metrics[k][1]}</p></div>`).join("")}</dl>`,
+					)
 				: "",
 		)}`;
 	},
@@ -292,6 +313,7 @@ const forecastPage: Page = {
 			section(
 				COPY.forecast.compare,
 				note(COPY.forecast.compareNote) + compare(list, methodName, ADOPTED),
+				save("forecast"),
 			),
 			section(
 				COPY.forecast.errors,
@@ -302,7 +324,11 @@ const forecastPage: Page = {
 					)
 					.join("")}</tbody></table>`,
 			),
-			section(COPY.forecast.history, note(COPY.forecast.historyNote) + misses(first)),
+			section(
+				COPY.forecast.history,
+				note(COPY.forecast.historyNote) + misses(first),
+				save("errors"),
+			),
 			section(
 				COPY.forecast.methods,
 				table(
@@ -351,10 +377,10 @@ const calendar: Page = {
 	fixed: true,
 	html: () =>
 		`${intro(COPY.pages.calendar.title, COPY.pages.calendar.lead)}${panel(
-			`<section>${code(ICS)}<a class="btn" href="${ICS.replace("https", "webcal")}">${COPY.calendar.subscribe}</a></section>`,
-			`<section class="text"><h2>Apple</h2><p>${COPY.calendar.apple}</p></section>`,
-			`<section class="text"><h2>Google</h2><p>${COPY.calendar.google}</p></section>`,
-			`<section class="text"><p class="dim">${COPY.calendar.note}</p></section>`,
+			`<section class="wide">${code(ICS)}<a class="btn" href="${ICS.replace("https", "webcal")}">${COPY.calendar.subscribe}</a></section>`,
+			text(`Apple`, `<p>${COPY.calendar.apple}</p>`),
+			text(`Google`, `<p>${COPY.calendar.google}</p>`),
+			text("", `<p>${COPY.calendar.note}</p>`),
 		)}`,
 	md: () =>
 		`\`${ICS}\`\n\n- ${COPY.calendar.apple}\n- ${COPY.calendar.google}\n\n${COPY.calendar.note}`,
@@ -365,8 +391,14 @@ const dataPage: Page = {
 	fixed: true,
 	html: () =>
 		`${intro(COPY.pages.data.title, COPY.pages.data.lead)}${panel(
-			`<section class="text"><h2>CSV</h2><p>${COPY.data.csv}</p><br><a class="btn" href="/sleep.csv" download="sleep.csv">${ui.download}</a></section>`,
-			`<section class="text"><h2>JSON</h2><p>${COPY.data.json}</p><br><a class="btn" href="/sleep.json" download="sleep.json">${ui.download}</a></section>`,
+			text(
+				`CSV`,
+				`<p>${COPY.data.csv}</p><a class="btn" href="/sleep.csv" download="sleep.csv">${ui.download}</a>`,
+			),
+			text(
+				`JSON`,
+				`<p>${COPY.data.json}</p><a class="btn" href="/sleep.json" download="sleep.json">${ui.download}</a>`,
+			),
 			section(
 				"列",
 				table(
@@ -387,9 +419,7 @@ const about: Page = {
 	fixed: true,
 	html: () =>
 		`${intro(COPY.pages.about.title, COPY.pages.about.lead)}${panel(
-			...COPY.about.sections.map(
-				([h, p]) => `<section class="text"><h2>${h}</h2><p>${p}</p></section>`,
-			),
+			...COPY.about.sections.map(([h, p]) => text(h!, `<p>${p}</p>`)),
 		)}`,
 	md: () => COPY.about.sections.map(([h, p]) => `## ${h}\n\n${p}`).join("\n\n"),
 };
@@ -407,11 +437,14 @@ const docs: Page = {
 	ld: () => ({ "@type": "TechArticle", headline: "1zsleep API", dateModified: DOCS_UPDATED }),
 	html: () =>
 		`${intro(COPY.pages.docs.title, COPY.pages.docs.lead)}${panel(
-			section("API", code(CURL)),
-			`<section>${table(
-				["パス", "内容"],
-				DOCS.map(([, p, d]) => [`<a href="${esc(p)}"><code>${esc(p)}</code></a>`, d]),
-			)}</section>`,
+			section(
+				"API",
+				code(CURL) +
+					table(
+						["パス", "内容"],
+						DOCS.map(([, p, d]) => [`<a href="${esc(p)}"><code>${esc(p)}</code></a>`, d]),
+					),
+			),
 			DOC_LINKS,
 		)}`,
 	md: docsMd,
@@ -503,8 +536,8 @@ function dayPage(date: string, c: Context): Page | null {
 		copy: { title, description: `${date} ${duration(day.minutes)}。${COPY.pages.day.description}` },
 		html: () =>
 			`${intro(title, day.minutes ? duration(day.minutes) : ui.noRecord)}${panel(
-				`<section class="one"><div class="track">${lane(date, c.data!)}</div>${TICKS}</section>`,
-				...rows.map(facts),
+				`<section class="wide one"><div class="track">${lane(date, c.data!)}</div>${TICKS}${save(`day/${date}`)}</section>`,
+				...rows.map((row) => `<section class="wide">${facts(row)}</section>`),
 				`<section class="pager">${go(list[i + 1], ui.previous)}${go(list[i - 1], ui.next)}</section>`,
 			)}`,
 		md: () =>

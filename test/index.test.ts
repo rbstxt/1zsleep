@@ -1,3 +1,6 @@
+import COPY from "../src/copy.json";
+import GLYPHS from "../src/glyphs.json";
+import { Drawing, toPng } from "../src/draw.ts";
 import { env, exports } from "cloudflare:workers";
 import { addLights, computeSleeps, type Light, parseLights, publish } from "../src/data.ts";
 import { beforeEach, expect, it } from "vite-plus/test";
@@ -190,6 +193,42 @@ it("serves every page as HTML and Markdown, with one title each", async () => {
 	}
 	expect(titles.size).toBe(13);
 	expect(images.size).toBe(13);
+	for (const name of ["lengths", "hours", "weekdays", "records", "actogram", "day/2026-01-14"]) {
+		const svg = await (await get(`/charts/${name}.svg?days=7&theme=dark`)).text();
+		expect(svg, name).toMatch(/^<svg [^>]*width="1200"[\s\S]*<\/svg>$/);
+		expect(svg, name).not.toMatch(/NaN|undefined/);
+		const png = await get(`/charts/${name}.png?days=7`);
+		expect(png.headers.get("content-type"), name).toBe("image/png");
+		// 保存する PNG は2倍の大きさ
+		expect(new DataView(await png.arrayBuffer()).getUint32(16), name).toBe(2400);
+	}
+	// 画像に出す日本語の字形がそろっている
+	const drawn = [
+		...Object.values(COPY.pages).map((p) => ("title" in p ? p.title : "")),
+		...Object.values(COPY.methods).map((m) => m[0]!),
+		COPY.sleep.lengths,
+		COPY.sleep.hours,
+		COPY.sleep.weekdays,
+		COPY.sleep.records,
+		COPY.rhythm.actogram,
+		COPY.rhythm.period,
+		"各手法の予想",
+		"予想のずれ",
+		"推定",
+		"毎日遅く早くなる",
+		"30日の平均",
+		"消灯点灯",
+		"時間分",
+		"日月火水木金土",
+	].join("");
+	expect(Array.from(drawn).filter((c) => !(c in GLYPHS.text))).toEqual([]);
+	// 斜めの線だけの文字も描く
+	const slash = new Drawing(20, 20);
+	slash.text("/", 4, 16, 18);
+	const blank = await toPng(new Drawing(20, 20), "light");
+	expect((await toPng(slash, "light")).size).toBeGreaterThan(blank.size);
+	expect((await get("/charts/x.svg")).status).toBe(404);
+	expect((await get("/charts/lengths.svg?days=0")).status).toBe(400);
 	for (const path of ["/og/x.png", "/og/sleep/2026-02-31.png"])
 		expect((await get(path)).status, path).toBe(404);
 	for (const path of ["/sleep/2026-01-15", "/sleep/2026-02-31", "/sleep/x", "/forecast/x"])

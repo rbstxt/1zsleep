@@ -15,6 +15,8 @@ import {
 } from "./data.ts";
 import { llms, llmsFull, search, sitemapMd } from "./markdown.ts";
 import { ADOPTED } from "./forecast.ts";
+import { toPng, toSvg } from "./draw.ts";
+import { figure } from "./figures.ts";
 import { ogImage } from "./og.ts";
 import { APP_JS } from "./page.ts";
 import { type Context, find, PAGE_LIST, renderHtml, renderMd } from "./pages.ts";
@@ -326,6 +328,27 @@ async function route(req: Request): Promise<Response> {
 		return new Response(image, {
 			headers: { "content-type": "image/png", "cache-control": "public, max-age=3600", ...CORS },
 		});
+	}
+	const chart = path.match(/^\/charts\/(.+)\.(svg|png)$/);
+	if (chart) {
+		const data = await load();
+		const count = Number(url.searchParams.get("days") ?? 30);
+		const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
+		if (!Number.isInteger(count) || count < 1 || count > 365)
+			return error(400, "invalid_days", "days must be an integer from 1 to 365");
+		const made = data && figure(chart[1]!, data, count, () => agents.forecasts(data));
+		if (!made) return error(404, "not_found", `Not found. See ${SITE}/llms.txt`);
+		const svg = chart[2] === "svg";
+		return new Response(
+			svg ? toSvg(made.drawing, theme, made.title) : await toPng(made.drawing, theme, 2),
+			{
+				headers: {
+					"content-type": svg ? "image/svg+xml; charset=utf-8" : "image/png",
+					"cache-control": "public, max-age=300",
+					...CORS,
+				},
+			},
+		);
 	}
 	const page = await human(req, url);
 	if (page) return page;

@@ -53,3 +53,5 @@ mac/install.sh   # 先に ~/.config/sleep/token へ PUBLISH_TOKEN と同じ値�
 ## ライセンス
 
 [MIT](LICENSE)
+
+図の文字は [Geist](https://github.com/vercel/geist-font) と [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)（どちらも SIL Open Font License 1.1）の輪郭です。`scripts/glyphs.py` で `src/glyphs.json` を作り直せます。
