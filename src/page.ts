@@ -149,7 +149,7 @@ dl{grid-template-columns:1fr 1fr}.get{grid-template-columns:1fr}
 
 const FONT = `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400&display=swap">`;
-const TOP = `<header class="top"><a href="/"><svg viewBox="0 0 18 22" aria-hidden="true" fill="currentColor"><path d="M4 0h14v6H4zM0 8h13v6H0zM7 16h11v6H7z"/></svg>睡眠</a><a href="/docs">API</a><a href="/llms.txt">llms.txt</a></header>`;
+const TOP = `<header class="top"><a href="/"><svg viewBox="0 0 18 22" aria-hidden="true" fill="currentColor"><path d="M4 0h14v6H4zM0 8h13v6H0zM7 16h11v6H7z"/></svg>1zsleep</a><a href="/docs">API</a><a href="/llms.txt">llms.txt</a></header>`;
 
 /** コピーのボタンだけ */
 export const APP_JS = `document.addEventListener("click",async(e)=>{
@@ -162,7 +162,7 @@ setTimeout(()=>{b.textContent=t},1500)});
 export function html(data: Data | null, rangeParam: string | null = null): string {
 	const list = data ? days(data) : [];
 	const last = data?.sleeps.at(-1);
-	const title = "睡眠";
+	const title = "1zsleep";
 	const ld = {
 		"@context": "https://schema.org",
 		"@type": "Dataset",
@@ -271,16 +271,16 @@ export function docsHtml(body: string): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>睡眠 API</title>
+<title>1zsleep API</title>
 <meta name="description" content="${DOCS_DESCRIPTION}">
 <link rel="canonical" href="${SITE}/docs">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="alternate" type="text/markdown" href="/docs.md">
 <link rel="describedby" type="text/plain" href="/llms.txt">
-<meta property="og:title" content="睡眠 API">
+<meta property="og:title" content="1zsleep API">
 <meta property="og:description" content="${DOCS_DESCRIPTION}">
 <meta property="og:url" content="${SITE}/docs">
-<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "TechArticle", headline: "睡眠 API", dateModified: DOCS_UPDATED, description: DOCS_DESCRIPTION, url: `${SITE}/docs`, inLanguage: "ja" })}</script>
+<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "TechArticle", headline: "1zsleep API", dateModified: DOCS_UPDATED, description: DOCS_DESCRIPTION, url: `${SITE}/docs`, inLanguage: "ja" })}</script>
 ${FONT}
 <style>${CSS}
 .doc{max-width:50rem}.doc h1{font-size:2rem}.doc h2{margin:2.5rem 0 .75rem}

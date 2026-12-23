@@ -39,3 +39,7 @@ mac/install.sh   # 先に ~/.config/sleep/token へ PUBLISH_TOKEN と同じ値�
 ```
 
 送信は追加だけなので、記録を消す時は KV の `lights` を直す。すぐ反映するには `PUT /lights?publish`。
+
+## ライセンス
+
+[MIT](LICENSE)

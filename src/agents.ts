@@ -122,7 +122,7 @@ const dateParam = (name: string, where: string, description: string) => ({
 
 export const openapi = {
 	openapi: "3.1.0",
-	info: { title: "睡眠 API", version: VERSION, description: DESCRIPTION },
+	info: { title: "1zsleep API", version: VERSION, description: DESCRIPTION },
 	servers: [{ url: SITE }],
 	externalDocs: { url: `${SITE}/docs` },
 	tags: [{ name: "sleep", description: "睡眠の記録" }],
@@ -195,14 +195,14 @@ export const serverCard = {
 	$schema: "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
 	name: "com.1zworks/sleep",
 	version: VERSION,
-	title: "Sleep",
+	title: "1zsleep",
 	description: "Daily sleep records: when the person slept, woke up, and averages.",
 	websiteUrl: `${SITE}/docs`,
 	remotes: [{ type: "streamable-http", url: `${SITE}/mcp` }],
 };
 
 export const agentCard = {
-	name: "Sleep",
+	name: "1zsleep",
 	description: "Answers with the site owner's latest sleep record and averages. Read only.",
 	version: VERSION,
 	documentationUrl: `${SITE}/docs`,
@@ -224,7 +224,7 @@ export const agentCard = {
 
 export const aiCatalog = {
 	specVersion: "0.9",
-	host: { displayName: "睡眠", identifier: "did:web:sleep.1zworks.com" },
+	host: { displayName: "1zsleep", identifier: "did:web:sleep.1zworks.com" },
 	entries: [
 		[
 			"mcp",

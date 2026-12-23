@@ -35,8 +35,8 @@ export function summary(data: Data | null): string {
 
 export function homeMd(data: Data | null, max = 60): string {
 	const list = data ? days(data) : [];
-	return `${front("睡眠", DESCRIPTION, "/", data ? jstIso(Date.parse(data.updatedAt)) : undefined)}
-# 睡眠
+	return `${front("1zsleep", DESCRIPTION, "/", data ? jstIso(Date.parse(data.updatedAt)) : undefined)}
+# 1zsleep
 
 ${DESCRIPTION}
 
@@ -70,8 +70,8 @@ const MCP_EXAMPLE = `claude mcp add --transport http sleep ${SITE}/mcp`;
 const CURL_EXAMPLE = `curl ${SITE}/api/latest`;
 
 export function docsMd(): string {
-	return `${front("睡眠 API", DOCS_DESCRIPTION, "/docs", DOCS_UPDATED)}
-# 睡眠 API
+	return `${front("1zsleep API", DOCS_DESCRIPTION, "/docs", DOCS_UPDATED)}
+# 1zsleep API
 
 認証は不要です。時刻は ISO 8601 の JST、長さは分です。記録は毎日0:00 JSTに更新されます。
 
@@ -110,7 +110,7 @@ ${MCP_EXAMPLE}
 }
 
 export function docsBody(): string {
-	return `<h1>睡眠 API</h1>
+	return `<h1>1zsleep API</h1>
 <p>認証不要。時刻はJST、長さは分。</p>
 <pre><code class="language-sh">${CURL_EXAMPLE}</code></pre>
 <h2>エンドポイント</h2>
@@ -123,7 +123,7 @@ export function docsBody(): string {
 }
 
 export function llms(data: Data | null): string {
-	return `# 睡眠
+	return `# 1zsleep
 
 > ${DESCRIPTION}
 
@@ -165,8 +165,8 @@ export const sitemapMd =
 
 ## ページ
 
-- [睡眠](${SITE}/): 日ごとの睡眠時間
-- [睡眠 API](${SITE}/docs): API と MCP の使い方
+- [1zsleep](${SITE}/): 日ごとの睡眠時間
+- [1zsleep API](${SITE}/docs): API と MCP の使い方
 
 ## 機械向け
 
@@ -190,7 +190,7 @@ export function search(q: string, data: Data | null): string {
 	}
 	if (/api|mcp|json|csv|ics|openapi|使い方|docs/.test(text))
 		hits.push(
-			`## [睡眠 API](${SITE}/docs)\n\n${DOCS.map(([a, p, d]) => `- \`${a} ${p}\`: ${d}`).join("\n")}`,
+			`## [1zsleep API](${SITE}/docs)\n\n${DOCS.map(([a, p, d]) => `- \`${a} ${p}\`: ${d}`).join("\n")}`,
 		);
 	if (/決め方|method|how|仕組/.test(text))
 		hits.push(
@@ -198,7 +198,7 @@ export function search(q: string, data: Data | null): string {
 		);
 	if (/latest|last|average|recent|sleep|睡眠|平均|最後|最近|昨日|寝|起き|時間/.test(text) && !m)
 		hits.push(
-			`## [睡眠](${SITE}/)\n\n${summary(data)}\n\n${tableHead}\n${list.slice(0, 7).map(dayLine).join("\n")}`,
+			`## [1zsleep](${SITE}/)\n\n${summary(data)}\n\n${tableHead}\n${list.slice(0, 7).map(dayLine).join("\n")}`,
 		);
 	return `# Search results\n\n${hits.join("\n\n") || `一致なし。日付（2026-12-21）か、latest、average、API で探せます。一覧: ${SITE}/llms.txt`}\n`;
 }

@@ -135,7 +135,7 @@ function ics(data: Data | null): string {
 		"BEGIN:VCALENDAR",
 		"VERSION:2.0",
 		"PRODID:-//1zworks//sleep//JA",
-		"X-WR-CALNAME:睡眠",
+		"X-WR-CALNAME:1zsleep",
 		"REFRESH-INTERVAL;VALUE=DURATION:P1D",
 		...events,
 		"END:VCALENDAR",
