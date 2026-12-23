@@ -1,3 +1,4 @@
+import SKILL from "../skills/read-sleep/SKILL.md?raw";
 import { type Data, days, isDate, period, stats } from "./data.ts";
 import { summary } from "./markdown.ts";
 import { DESCRIPTION, SITE, VERSION } from "./site.ts";
@@ -269,26 +270,8 @@ export const poppy = {
 	web: {},
 };
 
-export const SKILL = `---
-name: read-sleep
-description: Read daily sleep records from sleep.1zworks.com. Use when asked how long the site owner slept, when they slept or woke up, or about their sleep averages.
----
-
-# Read sleep records
-
-No authentication. Times are ISO 8601 in JST, lengths are minutes. Data changes once a day at 0:00 JST.
-
-- Last sleep: \`GET ${SITE}/api/latest\`
-- By day: \`GET ${SITE}/api/days?from=YYYY-MM-DD&to=YYYY-MM-DD\`
-- Statistics (average, median, bedtime, wake time, by hour, by weekday): \`GET ${SITE}/api/stats?days=7\`
-
-A day is named after the date of waking and runs from 18:00 the day before to 18:00.
-A sleep runs from lights off to the next lights on, so it is approximate. \`minutes: 0\` means none was recorded.
-An ongoing sleep is not listed until it ends. Check \`updatedAt\` before calling a record current.
-`;
-
-export const SKILL_DESCRIPTION =
-	"Read daily sleep records from sleep.1zworks.com. Use when asked how long the site owner slept, when they slept or woke up, or about their sleep averages.";
+export { SKILL };
+export const SKILL_DESCRIPTION = SKILL.match(/^description: (.+)$/m)![1]!;
 
 // ---- MCP（Streamable HTTP、状態なし、読み取りだけ） ----
 

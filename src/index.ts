@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { createNotFoundResponse, shouldServeMarkdown } from "@vercel/agent-readability";
+import CLI from "../cli/1zsleep.mjs?raw";
 import * as agents from "./agents.ts";
 import {
 	addLights,
@@ -222,6 +223,8 @@ async function route(req: Request): Promise<Response> {
 			return send(APP_JS, "text/javascript; charset=utf-8");
 		case "/webmcp.js":
 			return send(WEBMCP, "text/javascript; charset=utf-8");
+		case "/cli.mjs":
+			return send(CLI, "text/javascript; charset=utf-8");
 		case "/openapi.json":
 			return json(agents.openapi);
 		case "/api/latest":

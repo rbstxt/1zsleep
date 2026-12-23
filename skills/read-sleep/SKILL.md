@@ -1,0 +1,40 @@
+---
+name: read-sleep
+description: Read daily sleep records from sleep.1zworks.com. Use when asked how long the site owner slept, when they slept or woke up, or about their sleep averages.
+license: MIT
+---
+
+# Read sleep records
+
+Read-only, no authentication. Data changes once a day at 0:00 JST.
+
+## With the CLI
+
+Needs Node.js 22 or later. Prints JSON; add `--text` for short text.
+
+```sh
+npx -y github:rbstxt/1zsleep latest
+npx -y github:rbstxt/1zsleep day 2026-12-21
+npx -y github:rbstxt/1zsleep days --from 2026-12-17 --to 2026-12-23
+npx -y github:rbstxt/1zsleep stats --days 30
+```
+
+Exit codes: 0 ok, 1 request failed (including no record for that day), 2 wrong usage. Errors are JSON on stderr.
+
+## With HTTP
+
+Use this when Node.js is not available. The JSON is the same.
+
+- Last sleep: `GET https://sleep.1zworks.com/api/latest`
+- One day: `GET https://sleep.1zworks.com/api/days/YYYY-MM-DD`
+- Range: `GET https://sleep.1zworks.com/api/days?from=YYYY-MM-DD&to=YYYY-MM-DD`
+- Statistics: `GET https://sleep.1zworks.com/api/stats?days=7`
+
+## Reading the result
+
+- Times are ISO 8601 in JST. Lengths are minutes.
+- A day is named after the date of waking and runs from 18:00 the day before to 18:00. "Last night" is usually today's date.
+- A sleep runs from lights off to the next lights on, so it is approximate. Under 3 hours is not counted.
+- `estimated: true` means the bedtime or wake time was guessed. Say so when you report it.
+- `minutes: 0` means none was recorded. It counts as 0 in the averages.
+- An ongoing sleep is not listed until it ends. Check `updatedAt` before calling a record current.

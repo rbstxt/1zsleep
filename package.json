@@ -1,23 +1,27 @@
 {
-	"name": "sleep-1zworks-com",
+	"name": "1zsleep",
+	"version": "1.0.0",
 	"private": true,
 	"license": "MIT",
+	"bin": {
+		"1zsleep": "cli/1zsleep.mjs"
+	},
+	"files": [
+		"cli/1zsleep.mjs"
+	],
 	"type": "module",
 	"scripts": {
 		"dev": "cf dev",
-		"build": "cf build",
 		"deploy": "cf deploy",
 		"check": "cf workers types && vp check",
 		"format": "vp fmt",
-		"test": "vp test",
+		"test": "vp test && node --test cli/test.mjs",
 		"typecheck": "cf workers types && vp check --no-fmt --no-lint"
-	},
-	"dependencies": {
-		"@vercel/agent-readability": "^0.7.0"
 	},
 	"devDependencies": {
 		"@cloudflare/vite-plugin": "^2.0.0",
 		"@cloudflare/vitest-plugin": "^1.8.3",
+		"@vercel/agent-readability": "^0.7.0",
 		"cf": "^1.0.0",
 		"typescript": "^7.0.2",
 		"vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",

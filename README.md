@@ -5,9 +5,19 @@
 部屋の電気を消してからつけるまでを睡眠として記録し、毎日 0:00 (JST) に [sleep.1zworks.com](https://sleep.1zworks.com) で公開する。
 
 - `mac/`: 照明サービス（`odelic serve`、`ODELIC_HISTORY`）が残した点灯・消灯の時刻を Worker に送る
+- `cli/`: 記録を読む CLI。依存なし
+- `skills/read-sleep/`: エージェント向けの SKILL。サイトも同じファイルを配る
 - `src/`: Cloudflare Worker。操作は KV に非公開で貯め、0:00 の cron で睡眠だけを計算して公開する。3時間未満は数えない
 
-API と MCP は [/docs](https://sleep.1zworks.com/docs)。
+## 使う
+
+```sh
+npx -y github:rbstxt/1zsleep latest   # CLI
+npx skills add rbstxt/1zsleep         # SKILL
+claude mcp add --transport http sleep https://sleep.1zworks.com/mcp
+```
+
+API は [/docs](https://sleep.1zworks.com/docs)。
 
 ## 開発
 

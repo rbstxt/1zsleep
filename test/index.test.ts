@@ -153,3 +153,10 @@ it("computes statistics across midnight and filters exports", async () => {
 	expect(page).toContain('href="/?days=7" aria-current="page"');
 	expect(await (await get("/?days=%22%3E%3Cx")).text()).not.toContain("<x");
 });
+
+it("serves the CLI and the same skill as the repository", async () => {
+	expect(await (await get("/cli.mjs")).text()).toMatch(/^#!\/usr\/bin\/env node/);
+	const skill = await (await get("/.well-known/agent-skills/read-sleep/SKILL.md")).text();
+	expect(skill).toMatch(/^---\nname: read-sleep\ndescription: Read /);
+	expect(skill).toContain("npx -y github:rbstxt/1zsleep latest");
+});

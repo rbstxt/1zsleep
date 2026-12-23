@@ -10,7 +10,16 @@ import {
 	period,
 	stats,
 } from "./data.ts";
-import { DESCRIPTION, DOCS_DESCRIPTION, DOCS_UPDATED, SEARCH_HELP, SITE } from "./site.ts";
+import {
+	CLI_RUN,
+	DESCRIPTION,
+	DOCS_DESCRIPTION,
+	DOCS_UPDATED,
+	MCP_ADD,
+	SEARCH_HELP,
+	SITE,
+	SKILL_ADD,
+} from "./site.ts";
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 const weekday = (date: string) => WEEK[new Date(date).getUTCDay()];
@@ -208,7 +217,7 @@ export function html(data: Data | null, rangeParam: string | null = null): strin
 		];
 		const q = `from=${s.from}&amp;to=${s.to}`;
 		const curl = `curl "${SITE}/api/days?from=${s.from}&amp;to=${s.to}"`;
-		const mcp = `claude mcp add --transport http sleep ${SITE}/mcp`;
+		const mcp = MCP_ADD;
 		return `<div class="hero dots"><time datetime="${data.updatedAt}">更新 ${jst(Date.parse(data.updatedAt)).slice(5, 16).replace("T", " ").replace("-", "/")}</time>
 <h1>${h}<small>時間</small>${m ? `${m}<small>分</small>` : ""}</h1>
 <p>${clock(p.start)}–${clock(p.end)}</p></div>
@@ -224,6 +233,8 @@ ${columns(shown, s.averageMinutes)}</section>
 <div class="files"><a class="btn" href="/sleep.csv?${q}" download="sleep.csv">CSV</a><a class="btn" href="/api/days?${q}">JSON</a><a class="btn" href="/api/stats?days=${range}">集計</a><a class="btn" href="webcal://sleep.1zworks.com/sleep.ics">カレンダー</a></div>
 <div><code>${curl}</code><button type="button" data-copy='${curl}'>コピー</button></div>
 <div><code>${mcp}</code><button type="button" data-copy="${mcp}">コピー</button></div>
+<div><code>${CLI_RUN}</code><button type="button" data-copy="${CLI_RUN}">コピー</button></div>
+<div><code>${SKILL_ADD}</code><button type="button" data-copy="${SKILL_ADD}">コピー</button></div>
 <div><code>${SITE}/openapi.json</code><a class="btn" href="/openapi.json">開く</a></div>
 </section></div>`;
 	})();

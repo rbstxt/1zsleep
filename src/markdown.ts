@@ -1,5 +1,14 @@
 import { clock, type Data, type Day, days, duration, jstIso, period, stats } from "./data.ts";
-import { DESCRIPTION, DOCS_DESCRIPTION, DOCS_UPDATED, SEARCH_HELP, SITE } from "./site.ts";
+import {
+	CLI_RUN,
+	DESCRIPTION,
+	DOCS_DESCRIPTION,
+	DOCS_UPDATED,
+	MCP_ADD,
+	SEARCH_HELP,
+	SITE,
+	SKILL_ADD,
+} from "./site.ts";
 
 function front(title: string, description: string, path: string, updated?: string): string {
 	return `---
@@ -66,7 +75,6 @@ export const DOCS: [string, string, string][] = [
 	["GET", "/sleep.csv", "CSV。from と to で絞れる"],
 	["GET", "/sleep.ics", "カレンダー購読用"],
 ];
-const MCP_EXAMPLE = `claude mcp add --transport http sleep ${SITE}/mcp`;
 const CURL_EXAMPLE = `curl ${SITE}/api/latest`;
 
 export function docsMd(): string {
@@ -87,10 +95,24 @@ ${DOCS.map(([m, p, d]) => `| ${m} | \`${p}\` | ${d} |`).join("\n")}
 
 仕様: [openapi.json](${SITE}/openapi.json)
 
+## CLI
+
+\`\`\`sh
+${CLI_RUN}
+\`\`\`
+
+\`latest\`、\`day\`、\`days\`、\`stats\`、\`csv\`、\`health\`。結果は JSON で、\`--text\` を付けると短い文になります。
+
+## SKILL
+
+\`\`\`sh
+${SKILL_ADD}
+\`\`\`
+
 ## MCP
 
 \`\`\`sh
-${MCP_EXAMPLE}
+${MCP_ADD}
 \`\`\`
 
 ツール: \`get_latest_sleep\`、\`list_sleep_days\`、\`get_sleep_stats\`
@@ -116,8 +138,13 @@ export function docsBody(): string {
 <h2>エンドポイント</h2>
 <table><thead><tr><th scope="col">パス</th><th scope="col">内容</th></tr></thead><tbody>${DOCS.map(([, p, d]) => `<tr><td><a href="${p.replaceAll("&", "&amp;")}"><code>${p.replaceAll("&", "&amp;")}</code></a></td><td>${d}</td></tr>`).join("")}</tbody></table>
 <p><a href="/openapi.json">OpenAPI</a></p>
+<h2>CLI</h2>
+<pre><code class="language-sh">${CLI_RUN}</code></pre>
+<p>latest、day、days、stats、csv、health</p>
+<h2>SKILL</h2>
+<pre><code class="language-sh">${SKILL_ADD}</code></pre>
 <h2>MCP</h2>
-<pre><code class="language-sh">${MCP_EXAMPLE}</code></pre>
+<pre><code class="language-sh">${MCP_ADD}</code></pre>
 <h2>記録の決め方</h2>
 <p>電気を消してから、次につけるまで。3時間未満は除く。記録がない操作は発言の途切れから補い、estimated を true にする。</p>`;
 }
@@ -140,11 +167,13 @@ ${summary(data)}
 
 ## API
 
-- [API の使い方](${SITE}/docs.md): エンドポイント、MCP、記録の決め方
+- [API の使い方](${SITE}/docs.md): エンドポイント、CLI、SKILL、MCP、記録の決め方
 - [OpenAPI](${SITE}/openapi.json): API の仕様
 - [最後の睡眠](${SITE}/api/latest): JSON
 - [日ごとの記録](${SITE}/api/days): JSON
 - [MCP サーバー](${SITE}/mcp): Streamable HTTP
+- [CLI](${SITE}/cli.mjs): \`${CLI_RUN}\`
+- [SKILL](${SITE}/.well-known/agent-skills/read-sleep/SKILL.md): \`${SKILL_ADD}\`
 
 ## Optional
 
@@ -166,7 +195,7 @@ export const sitemapMd =
 ## ページ
 
 - [1zsleep](${SITE}/): 日ごとの睡眠時間
-- [1zsleep API](${SITE}/docs): API と MCP の使い方
+- [1zsleep API](${SITE}/docs): API、CLI、SKILL、MCP の使い方
 
 ## 機械向け
 
