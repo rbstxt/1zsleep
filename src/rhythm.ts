@@ -16,7 +16,7 @@ export const round = (v: number, digits: number) => +v.toFixed(digits);
 export const min = (h: number) => Math.round(h * 60);
 export const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
 export const mean = (v: number[]) => sum(v) / v.length;
-const mod = (v: number, n: number) => ((v % n) + n) % n;
+export const mod = (v: number, n: number) => ((v % n) + n) % n;
 
 /** 重みつき分位点。重みが同じなら普通の分位点 */
 export function quantile(
@@ -160,5 +160,3 @@ export function rhythm(sleeps: Sleep[]) {
 		weekendShiftMinutes: gap === null ? null : min(gap),
 	};
 }
-
-export { type Forecast, forecast } from "./forecast.ts";

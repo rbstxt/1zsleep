@@ -149,9 +149,12 @@ it("computes statistics across midnight and filters exports", async () => {
 	expect(
 		(await (await get("/sleep.csv?from=2026-01-14")).text()).trim().split("\r\n"),
 	).toHaveLength(2);
-	const page = await (await get("/?days=7")).text();
-	expect(page).toContain('href="/?days=7" aria-current="page"');
-	expect(await (await get("/?days=%22%3E%3Cx")).text()).not.toContain("<x");
+	const page = await (await get("/sleep?days=7")).text();
+	expect(page).toContain('href="/sleep?days=7" aria-current="page"');
+	expect(await (await get("/sleep?days=%22%3E%3Cx")).text()).not.toContain("<x");
+	const all = await (await get("/sleep.json")).text();
+	expect(JSON.parse(all)).toMatchObject({ sleeps: [{ date: "2026-01-12" }, { minutes: 798 }] });
+	expect(all).not.toContain("awakeUntil");
 });
 
 it("serves the CLI and the same skill as the repository", async () => {
@@ -159,4 +162,28 @@ it("serves the CLI and the same skill as the repository", async () => {
 	const skill = await (await get("/.well-known/agent-skills/read-sleep/SKILL.md")).text();
 	expect(skill).toMatch(/^---\nname: read-sleep\ndescription: Read /);
 	expect(skill).toContain("curl -fsSL https://sleep.1zworks.com/cli.mjs | node - latest");
+});
+
+it("serves every page as HTML and Markdown, with one title each", async () => {
+	const map = await (await get("/sitemap.xml")).text();
+	const paths = [...map.matchAll(/<loc>https:\/\/[^/]+([^<]*)<\/loc>/g)].map((m) => m[1]!);
+	expect(paths).toHaveLength(11);
+	const titles = new Set<string>();
+	for (const path of [...paths, "/sleep/2026-01-14", "/sleep/2026-01-13"]) {
+		const res = await get(path);
+		expect(res.status, path).toBe(200);
+		const page = await res.text();
+		expect(page.match(/<h1[ >]/g), path).toHaveLength(1);
+		expect(page, path).not.toMatch(/undefined|NaN|\[object/);
+		titles.add(page.match(/<title>(.*?)<\/title>/)![1]!);
+		// API の例にある日付は、このテストの記録にはない
+		for (const [, href] of page.matchAll(/href="(\/(?!api\/days\/)[^"#]*)"/g))
+			expect((await get(href!.replaceAll("&amp;", "&"))).status, `${path} → ${href}`).toBe(200);
+		const md = await get(path === "/" ? "/index.md" : `${path}.md`);
+		expect(md.headers.get("content-type"), path).toContain("text/markdown");
+		expect(await md.text(), path).toMatch(/^---\ntitle: [\s\S]*\n# /);
+	}
+	expect(titles.size).toBe(13);
+	for (const path of ["/sleep/2026-01-15", "/sleep/2026-02-31", "/sleep/x", "/forecast/x"])
+		expect((await get(path)).status, path).toBe(404);
 });

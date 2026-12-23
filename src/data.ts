@@ -3,7 +3,8 @@ import { env } from "cloudflare:workers";
 /** 時刻は分単位の UTC (ISO 8601) */
 /** estimated = 就寝か起床のどちらかが、電気の操作ではなく推測 */
 export type Sleep = { start: string; end: string; estimated?: true };
-export type Data = { updatedAt: string; sleeps: Sleep[] };
+/** awakeUntil = 更新した時に起きているとわかっていた最後の時刻。予想の計算だけに使い、公開しない */
+export type Data = { updatedAt: string; sleeps: Sleep[]; awakeUntil?: string };
 /** awakeBefore = 前に起きてから、この睡眠までの分。最初の記録は null */
 export type Period = {
 	start: string;
@@ -97,7 +98,13 @@ export async function addLights(incoming: Light[]): Promise<number> {
 /** 貯めた操作から睡眠を計算して公開する（毎日 0:00） */
 export async function publish(now = Date.now()): Promise<Data> {
 	const lights = (await env.DATA.get<Light[]>(LIGHTS, "json")) ?? [];
-	const data = { updatedAt: new Date(now).toISOString(), sleeps: computeSleeps(lights) };
+	const last = lights.at(-1);
+	const data: Data = {
+		updatedAt: new Date(now).toISOString(),
+		sleeps: computeSleeps(lights),
+		// 消したままなら、もう寝ているかもしれない
+		...(last ? { awakeUntil: last.on ? new Date(now).toISOString() : last.at } : {}),
+	};
 	await env.DATA.put(KEY, JSON.stringify(data));
 	return data;
 }

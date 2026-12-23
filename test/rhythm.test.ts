@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
 import { addLights, publish, type Sleep } from "../src/data.ts";
-import { forecast } from "../src/forecast.ts";
+import { ADOPTED, forecast, forecastAll, METHOD_IDS } from "../src/forecast.ts";
 import { rhythm } from "../src/rhythm.ts";
 
 const H = 3_600_000;
@@ -67,6 +67,21 @@ it("never forecasts a bedtime the person has already stayed up past", () => {
 	expect(forecast(sleeps, new Date(Date.parse(plain.bedtime) + 48 * H).toISOString())).toBeNull();
 });
 
+it("runs every method on the same nights", () => {
+	const list = forecastAll(regular(30, 24));
+	expect(list.map((f) => f.method)).toEqual(METHOD_IDS);
+	expect(list[0]!.method).toBe(ADOPTED);
+	for (const f of list) {
+		expect(f.history, f.method).toHaveLength(21);
+		// 毎日同じ時刻に寝る人なら、どの手法でも大きくは外れない
+		expect(f.backtest.bedtimeErrorMinutes, f.method).toBeLessThan(100);
+	}
+	// 後の記録を足しても、過去の時点の予想は変わらない
+	const longer = forecastAll(regular(31, 24));
+	for (const [i, f] of list.entries())
+		expect(longer[i]!.history.slice(0, 21), f.method).toEqual(f.history);
+});
+
 const get = (path: string) => exports.default.fetch(`https://sleep.1zworks.com${path}`);
 
 it("serves rhythm, forecast and a valid PNG, with and without data", async () => {
@@ -85,7 +100,12 @@ it("serves rhythm, forecast and a valid PNG, with and without data", async () =>
 		rhythm: { periodHours: 24 },
 	});
 	expect((await get("/api/rhythm?days=0")).status).toBe(400);
-	expect(await (await get("/")).text()).toContain("次の睡眠");
+	for (const path of ["/", "/forecast"])
+		expect(await (await get(path)).text()).toContain('class="next"');
+	expect(await (await get("/api/forecast/methods")).json()).toMatchObject({ adopted: ADOPTED });
+	const past = await (await get("/api/forecast/history?method=median")).json<{ history: [] }>();
+	expect(past.history).toHaveLength(11);
+	expect((await get("/api/forecast/history?method=x")).status).toBe(400);
 
 	const res = await get("/og.png");
 	expect(res.headers.get("content-type")).toBe("image/png");

@@ -10,7 +10,7 @@ import {
 	SKILL_ADD,
 } from "./site.ts";
 
-function front(title: string, description: string, path: string, updated?: string): string {
+export function front(title: string, description: string, path: string, updated?: string): string {
 	return `---
 title: ${JSON.stringify(title)}
 description: ${JSON.stringify(description)}
@@ -42,10 +42,15 @@ export function summary(data: Data | null): string {
 - 更新: ${jstIso(Date.parse(data.updatedAt))}`;
 }
 
-export function homeMd(data: Data | null, max = 60): string {
+export function homeMd(
+	data: Data | null,
+	max = 60,
+	path = "/",
+	page = { title: "1zsleep", description: DESCRIPTION },
+): string {
 	const list = data ? days(data) : [];
-	return `${front("1zsleep", DESCRIPTION, "/", data ? jstIso(Date.parse(data.updatedAt)) : undefined)}
-# 1zsleep
+	return `${front(page.title, page.description, path, data ? jstIso(Date.parse(data.updatedAt)) : undefined)}
+# ${page.title}
 
 ${DESCRIPTION}
 
@@ -60,6 +65,8 @@ ${list.slice(0, max).map(dayLine).join("\n")}
 
 ## 関連
 
+- [リズム](${SITE}/rhythm.md)
+- [予想](${SITE}/forecast.md)
 - [API](${SITE}/docs)
 - [llms.txt](${SITE}/llms.txt)
 - [サイトマップ](${SITE}/sitemap.md)
@@ -73,8 +80,11 @@ export const DOCS: [string, string, string][] = [
 	["GET", "/api/stats?days=7", "平均、中央値、就寝と起床の時刻、時間帯と曜日の集計。days は 1–365"],
 	["GET", "/api/rhythm?days=30", "周期、1日のずれ、規則性、エントロピー、睡眠負債、相関などの指標"],
 	["GET", "/api/forecast", "次の睡眠の予想と、過去にさかのぼって測った平均誤差"],
+	["GET", "/api/forecast/methods", "全手法の予想と誤差"],
+	["GET", "/api/forecast/history?method=two-process", "過去の予想と実際の差"],
 	["GET", "/api/health", "稼働状況と最終更新"],
 	["GET", "/sleep.csv", "CSV。from と to で絞れる"],
+	["GET", "/sleep.json", "CSV と同じ列の全記録"],
 	["GET", "/sleep.ics", "カレンダー購読用"],
 ];
 const CURL_EXAMPLE = `curl ${SITE}/api/latest`;
@@ -133,24 +143,6 @@ ${MCP_ADD}
 `;
 }
 
-export function docsBody(): string {
-	return `<h1>1zsleep API</h1>
-<p>認証不要。時刻はJST、長さは分。</p>
-<pre><code class="language-sh">${CURL_EXAMPLE}</code></pre>
-<h2>エンドポイント</h2>
-<table><thead><tr><th scope="col">パス</th><th scope="col">内容</th></tr></thead><tbody>${DOCS.map(([, p, d]) => `<tr><td><a href="${p.replaceAll("&", "&amp;")}"><code>${p.replaceAll("&", "&amp;")}</code></a></td><td>${d}</td></tr>`).join("")}</tbody></table>
-<p><a href="/openapi.json">OpenAPI</a></p>
-<h2>CLI</h2>
-<pre><code class="language-sh">${CLI_RUN}</code></pre>
-<p>latest、day、days、stats、rhythm、forecast、csv、health</p>
-<h2>SKILL</h2>
-<pre><code class="language-sh">${SKILL_ADD}</code></pre>
-<h2>MCP</h2>
-<pre><code class="language-sh">${MCP_ADD}</code></pre>
-<h2>記録の決め方</h2>
-<p>電気を消してから、次につけるまで。3時間未満は除く。記録がない操作は発言の途切れから補い、estimated を true にする。</p>`;
-}
-
 export function llms(data: Data | null): string {
 	return `# 1zsleep
 
@@ -175,6 +167,7 @@ ${summary(data)}
 - [日ごとの記録](${SITE}/api/days): JSON
 - [リズム](${SITE}/api/rhythm): 周期、ずれ、規則性などの JSON
 - [次の睡眠の予想](${SITE}/api/forecast): JSON
+- [全手法の予想](${SITE}/api/forecast/methods): 手法ごとの予想と過去の誤差の JSON
 - [MCP サーバー](${SITE}/mcp): Streamable HTTP
 - [CLI](${SITE}/cli.mjs): \`${CLI_RUN}\`
 - [SKILL](${SITE}/.well-known/agent-skills/read-sleep/SKILL.md): \`${SKILL_ADD}\`
@@ -192,14 +185,13 @@ const strip = (md: string) => md.replace(/^---\n[\s\S]*?\n---\n/, "").trim();
 export const llmsFull = (data: Data | null) =>
 	`${strip(homeMd(data, Number.POSITIVE_INFINITY))}\n\n---\n\n${strip(docsMd())}\n`;
 
-export const sitemapMd =
-	() => `${front("サイトマップ", "このサイトのページ一覧", "/sitemap.md", DOCS_UPDATED)}
+export const sitemapMd = (pages: { path: string; title: string; description: string }[]) =>
+	`${front("サイトマップ", "このサイトのページ一覧", "/sitemap.md", DOCS_UPDATED)}
 # サイトマップ
 
 ## ページ
 
-- [1zsleep](${SITE}/): 日ごとの睡眠時間
-- [1zsleep API](${SITE}/docs): API、CLI、SKILL、MCP の使い方
+${pages.map((p) => `- [${p.title}](${SITE}${p.path}): ${p.description}`).join("\n")}
 
 ## 機械向け
 

@@ -1,6 +1,7 @@
 import SKILL from "../skills/read-sleep/SKILL.md?raw";
 import { type Data, days, isDate, period, recent, stats } from "./data.ts";
-import { forecast, rhythm } from "./rhythm.ts";
+import { ADOPTED, adopted, forecastAll, METHOD_IDS, type MethodForecast } from "./forecast.ts";
+import { rhythm } from "./rhythm.ts";
 import { summary } from "./markdown.ts";
 import { DESCRIPTION, SITE, VERSION } from "./site.ts";
 
@@ -52,8 +53,37 @@ export function getRhythm(data: Data | null, n: number) {
 	};
 }
 
+/** 計算が重いので、記録が変わるまで使い回す */
+let memo: { key: string; list: MethodForecast[] } | null = null;
+export function forecasts(data: Data | null): MethodForecast[] {
+	if (!data) return [];
+	const key = JSON.stringify([data.updatedAt, data.awakeUntil, data.sleeps]);
+	if (memo?.key !== key) memo = { key, list: forecastAll(data.sleeps, data.awakeUntil) };
+	return memo.list;
+}
 export function getForecast(data: Data | null) {
-	return { updatedAt: data?.updatedAt ?? null, forecast: data ? forecast(data.sleeps) : null };
+	return { updatedAt: data?.updatedAt ?? null, forecast: adopted(forecasts(data)) };
+}
+/** 全手法の予想。採用中が先頭 */
+export function getForecastMethods(data: Data | null) {
+	return {
+		updatedAt: data?.updatedAt ?? null,
+		adopted: ADOPTED,
+		methods: forecasts(data).map((f) => {
+			const { history: _, ...rest } = f;
+			return rest;
+		}),
+	};
+}
+/** 過去の時点で出していたはずの予想と、実際の就寝。新しい順 */
+export function getForecastHistory(data: Data | null, method: string) {
+	if (!METHOD_IDS.includes(method))
+		throw new InputError(`method must be one of: ${METHOD_IDS.join(", ")}`);
+	return {
+		updatedAt: data?.updatedAt ?? null,
+		method,
+		history: (forecasts(data).find((f) => f.method === method)?.history ?? []).toReversed(),
+	};
 }
 
 // ---- 仕様 ----
@@ -212,6 +242,7 @@ const forecastSchema = obj({
 				backtest: obj({
 					count: { ...int, description: "過去にさかのぼって答え合わせした回数" },
 					bedtimeErrorMinutes: { ...int, description: "就寝の平均誤差" },
+					bedtimeMedianErrorMinutes: { ...int, description: "就寝の誤差の中央値" },
 					plainMedianErrorMinutes: { ...int, description: "中央値だけで予想した時の平均誤差" },
 					minutesError: { ...int, description: "長さの平均誤差" },
 					rangeHitRate: { type: "number", description: "早い場合と遅い場合の間に入った割合" },
@@ -219,6 +250,51 @@ const forecastSchema = obj({
 			}),
 			{ type: "null" },
 		],
+	},
+});
+const methodId = {
+	type: "string",
+	enum: METHOD_IDS,
+	description: `予想の手法。採用しているのは ${ADOPTED}`,
+};
+const methodsSchema = obj({
+	updatedAt,
+	adopted: { type: "string" },
+	methods: {
+		type: "array",
+		description: "採用中の手法が先頭。記録が足りないと空",
+		items: obj({
+			method: methodId,
+			bedtime: at("予想の就寝 (JST)"),
+			bedtimeEarliest: at("早い場合 (10%点)"),
+			bedtimeLatest: at("遅い場合 (90%点)"),
+			wakeTime: at("予想の起床 (JST)。長さはどの手法も2過程モデルで求める"),
+			minutes: int,
+			minutesLow: int,
+			minutesHigh: int,
+			backtest: obj({
+				count: int,
+				bedtimeErrorMinutes: { ...int, description: "就寝の平均誤差" },
+				bedtimeMedianErrorMinutes: { ...int, description: "就寝の誤差の中央値" },
+				minutesError: { ...int, description: "長さの平均誤差" },
+				rangeHitRate: { type: "number", description: "幅に入った割合" },
+			}),
+		}),
+	},
+});
+const historySchema = obj({
+	updatedAt,
+	method: methodId,
+	history: {
+		type: "array",
+		description:
+			"新しい順。その時点までの記録だけで計算し直した予想で、実際に出していた予想ではない",
+		items: obj({
+			predicted: at("予想の就寝 (JST)"),
+			actual: at("実際の就寝 (JST)"),
+			errorMinutes: { ...int, description: "正なら予想より遅く寝た" },
+			withinRange: { type: "boolean", description: "その時点の幅に入ったか" },
+		}),
 	},
 });
 const daysParam = (value: number) => ({
@@ -285,6 +361,24 @@ export const openapi = {
 		"/api/forecast": op("getSleepForecast", "次の睡眠の予想と、過去の当たり具合", {
 			200: ok("予想", forecastSchema),
 		}),
+		"/api/forecast/methods": op(
+			"compareForecastMethods",
+			"全手法の次の睡眠の予想と、それぞれの過去の誤差",
+			{ 200: ok("手法ごとの予想", methodsSchema) },
+		),
+		"/api/forecast/history": op(
+			"getForecastHistory",
+			"1つの手法について、過去の予想と実際の就寝の差",
+			{ 200: ok("答え合わせ", historySchema), 400: bad },
+			[
+				{
+					name: "method",
+					in: "query",
+					required: false,
+					schema: { ...methodId, default: ADOPTED },
+				},
+			],
+		),
 		"/api/health": op("getHealth", "稼働状況", {
 			200: ok(
 				"稼働状況",

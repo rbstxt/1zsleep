@@ -6,15 +6,18 @@ import {
 	addLights,
 	type Data,
 	type Day,
+	days,
 	HOUR,
 	isDate,
 	load,
 	parseLights,
 	publish,
 } from "./data.ts";
-import { docsBody, docsMd, homeMd, llms, llmsFull, search, sitemapMd } from "./markdown.ts";
+import { llms, llmsFull, search, sitemapMd } from "./markdown.ts";
+import { ADOPTED } from "./forecast.ts";
 import { ogImage } from "./og.ts";
-import { APP_JS, docsHtml, html } from "./page.ts";
+import { APP_JS } from "./page.ts";
+import { type Context, find, PAGE_LIST, renderHtml, renderMd } from "./pages.ts";
 import { SITE } from "./site.ts";
 import { WEBMCP } from "./webmcp.js.ts";
 
@@ -121,6 +124,19 @@ function csv(list: Day[]): string {
 	return ["date,start,end,minutes,awake_before_minutes,estimated", ...rows].join("\r\n") + "\r\n";
 }
 
+/** CSV と同じ列の JSON。古い順 */
+const records = (data: Data | null) =>
+	(data ? days(data) : []).toReversed().flatMap((d) =>
+		d.sleeps.map((s) => ({
+			date: d.date,
+			start: s.start,
+			end: s.end,
+			minutes: s.minutes,
+			awake_before_minutes: s.awakeBefore,
+			estimated: s.estimated,
+		})),
+	);
+
 function ics(data: Data | null): string {
 	const f = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d+/g, "");
 	const events = (data?.sleeps ?? []).flatMap((s) => [
@@ -158,6 +174,23 @@ function negotiate(req: Request, path: string, page: () => string, md: () => str
 	});
 }
 
+/** 人が読むページと、その Markdown 版 (.md)。なければ null */
+async function human(req: Request, url: URL): Promise<Response | null> {
+	const asMd = url.pathname.endsWith(".md");
+	const path = asMd ? url.pathname.slice(0, -3).replace(/^\/index$/, "/") : url.pathname;
+	const data = await load();
+	const c: Context = {
+		data,
+		days: url.searchParams.get("days"),
+		forecasts: () => agents.forecasts(data),
+	};
+	const page = find(path, c);
+	if (!page) return null;
+	const md = () => renderMd(path, page, c);
+	if (asMd) return markdown(md(), { link: `<${SITE}${path}>; rel="canonical"` });
+	return negotiate(req, path, () => renderHtml(path, page, c), md);
+}
+
 async function rpc(
 	req: Request,
 	handle: (msg: unknown, data: Data | null) => unknown,
@@ -187,23 +220,8 @@ async function route(req: Request): Promise<Response> {
 
 	const card = { "cache-control": "public, max-age=3600" };
 	switch (path) {
-		case "/": {
-			const data = await load();
-			return negotiate(
-				req,
-				"/",
-				() => html(data, url.searchParams.get("days")),
-				() => homeMd(data),
-			);
-		}
-		case "/docs":
-			return negotiate(req, "/docs", () => docsHtml(docsBody()), docsMd);
-		case "/index.md":
-			return markdown(homeMd(await load()), { link: `<${SITE}/>; rel="canonical"` });
-		case "/docs.md":
-			return markdown(docsMd(), { link: `<${SITE}/docs>; rel="canonical"` });
 		case "/sitemap.md":
-			return markdown(sitemapMd());
+			return markdown(sitemapMd(PAGE_LIST));
 		case "/llms.txt":
 			return plain(llms(await load()));
 		case "/llms-full.txt":
@@ -214,7 +232,7 @@ async function route(req: Request): Promise<Response> {
 			const data = await load();
 			const mod = data ? `<lastmod>${data.updatedAt}</lastmod>` : "";
 			return send(
-				`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/</loc>${mod}</url><url><loc>${SITE}/docs</loc></url></urlset>\n`,
+				`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${PAGE_LIST.map((p) => `<url><loc>${SITE}${p.path}</loc>${p.fixed ? "" : mod}</url>`).join("")}</urlset>\n`,
 				"application/xml; charset=utf-8",
 			);
 		}
@@ -240,6 +258,12 @@ async function route(req: Request): Promise<Response> {
 			return json(agents.getRhythm(await load(), Number(url.searchParams.get("days") ?? 30)));
 		case "/api/forecast":
 			return json(agents.getForecast(await load()));
+		case "/api/forecast/methods":
+			return json(agents.getForecastMethods(await load()));
+		case "/api/forecast/history":
+			return json(
+				agents.getForecastHistory(await load(), url.searchParams.get("method") ?? ADOPTED),
+			);
 		case "/og.png":
 			return new Response(await ogImage(await load()), {
 				headers: { "content-type": "image/png", "cache-control": "public, max-age=3600", ...CORS },
@@ -257,6 +281,10 @@ async function route(req: Request): Promise<Response> {
 			const q = url.searchParams;
 			const { days: list } = agents.listDays(await load(), q.get("from"), q.get("to"));
 			return send(csv(list), "text/csv; charset=utf-8");
+		}
+		case "/sleep.json": {
+			const data = await load();
+			return json({ updatedAt: data?.updatedAt ?? null, sleeps: records(data) });
 		}
 		case "/sleep.ics":
 			return send(ics(await load()), "text/calendar; charset=utf-8");
@@ -294,6 +322,8 @@ async function route(req: Request): Promise<Response> {
 		case "/.well-known/agent-skills/read-sleep/SKILL.md":
 			return markdown(agents.SKILL);
 	}
+	const page = await human(req, url);
+	if (page) return page;
 	const day = path.match(/^\/api\/days\/([^/]+)$/)?.[1];
 	if (day) {
 		if (!isDate(day)) return error(400, "invalid_date", "Use a date like 2026-12-21");
