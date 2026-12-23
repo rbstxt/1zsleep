@@ -39,7 +39,7 @@ const LINKS = [
 	'</sitemap.xml>; rel="sitemap"',
 ].join(", ");
 const CSP =
-	"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+	"default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 /** リンクの埋め込みを作るボットには、エージェント扱いせず OGP のある HTML を返す */
 const PREVIEW =
 	/Discordbot|Twitterbot|Slackbot|facebookexternalhit|TelegramBot|LINE|WhatsApp|Bluesky|Mastodon/i;
