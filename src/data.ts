@@ -1,10 +1,17 @@
 import { env } from "cloudflare:workers";
+import { forecastAll, type MethodForecast, MODEL } from "./forecast.ts";
 
 /** 時刻は分単位の UTC (ISO 8601) */
 /** estimated = 就寝か起床のどちらかが、電気の操作ではなく推測 */
 export type Sleep = { start: string; end: string; estimated?: true };
 /** awakeUntil = 更新した時に起きているとわかっていた最後の時刻。予想の計算だけに使い、公開しない */
-export type Data = { updatedAt: string; sleeps: Sleep[]; awakeUntil?: string };
+/** forecasts = 公開する時に済ませた予想。重い計算を、最初に見た人に待たせない */
+export type Data = {
+	updatedAt: string;
+	sleeps: Sleep[];
+	awakeUntil?: string;
+	forecasts?: { model: number; list: MethodForecast[] };
+};
 /** awakeBefore = 前に起きてから、この睡眠までの分。最初の記録は null */
 export type Period = {
 	start: string;
@@ -22,6 +29,17 @@ export const DAY = 24 * HOUR;
 const JST = 9 * HOUR;
 
 export const jst = (t: number) => new Date(t + JST).toISOString();
+/** 次の更新時刻: updatedAt より後の 0:00 JST。過ぎていれば now より後の 0:00 JST */
+export function nextUpdateAt(
+	updatedAt: string | null | undefined,
+	now = Date.now(),
+): string | null {
+	if (!updatedAt) return null;
+	const t = Date.parse(updatedAt);
+	if (Number.isNaN(t)) return null;
+	const after = (x: number) => Math.floor((x - 15 * HOUR) / DAY + 1) * DAY + 15 * HOUR;
+	return new Date(after(t) > now ? after(t) : after(now)).toISOString();
+}
 export const jstIso = (t: number) => `${jst(t).slice(0, 16)}:00+09:00`;
 export const clock = (iso: string) => jst(Date.parse(iso)).slice(11, 16);
 /** 1日は前日の18:00から当日の18:00まで。夜の睡眠が、起きた日の1行に収まる */
@@ -105,6 +123,7 @@ export async function publish(now = Date.now()): Promise<Data> {
 		// 消したままなら、もう寝ているかもしれない
 		...(last ? { awakeUntil: last.on ? new Date(now).toISOString() : last.at } : {}),
 	};
+	data.forecasts = { model: MODEL, list: forecastAll(data.sleeps, data.awakeUntil) };
 	await env.DATA.put(KEY, JSON.stringify(data));
 	return data;
 }

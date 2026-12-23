@@ -9,6 +9,8 @@ import { iso, mean, min, quantile, round, type Span, span, sum } from "./rhythm.
  */
 const RISE = 24;
 const FALL = 4.2;
+/** 予想の計算を変えたら増やす。保存してある前の計算結果を使わなくなる */
+export const MODEL = 1;
 /** この件数の睡眠がたまるまで出さない */
 const MIN_SLEEPS = 16;
 /** 答え合わせを始める件数。これより前は慣らし */

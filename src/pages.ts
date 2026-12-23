@@ -410,7 +410,7 @@ const DOC_LINKS = `<section class="links">${[
 	link("/docs/skill", COPY.pages.skill.title, COPY.cards.skill),
 	link("/openapi.json", "OpenAPI", ui.open),
 ].join("")}</section>`;
-const CURL = `curl ${SITE}/api/latest`;
+const CURL = `curl ${SITE}/api/overview`;
 const docs: Page = {
 	copy: COPY.pages.docs,
 	fixed: true,
@@ -424,6 +424,10 @@ const docs: Page = {
 						["パス", "内容"],
 						DOCS.map(([, p, d]) => [`<a href="${esc(p)}"><code>${esc(p)}</code></a>`, d]),
 					),
+			),
+			text(
+				"エラー",
+				`<p id="errors"><code>application/problem+json</code> で返ります。直し方は <code>hint</code> にあります。</p>`,
 			),
 			DOC_LINKS,
 		)}`,

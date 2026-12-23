@@ -94,7 +94,12 @@ it("serves rhythm, forecast and a valid PNG, with and without data", async () =>
 			{ at: s.end, on: true },
 		]),
 	);
-	await publish(Date.parse("2026-01-21T15:00:00Z"));
+	const saved = await publish(Date.parse("2026-01-21T15:00:00Z"));
+	// 保存した予想は、その場で計算したものと同じ
+	const fresh = await (await get("/api/forecast/methods")).json();
+	await env.DATA.put("sleep", JSON.stringify({ ...saved, forecasts: undefined }));
+	expect(await (await get("/api/forecast/methods")).json()).toEqual(fresh);
+	await env.DATA.put("sleep", JSON.stringify(saved));
 	expect(await (await get("/api/rhythm")).json()).toMatchObject({
 		sleepCount: 20,
 		rhythm: { periodHours: 24 },

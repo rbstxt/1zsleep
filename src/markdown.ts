@@ -74,20 +74,47 @@ ${list.slice(0, max).map(dayLine).join("\n")}
 }
 
 export const DOCS: [string, string, string][] = [
-	["GET", "/api/latest", "最後の睡眠"],
-	["GET", "/api/days?from=2026-12-17&to=2026-12-23", "日ごとの記録。from と to は省略可。新しい順"],
+	[
+		"GET",
+		"/api/overview",
+		"まずこれ。最後の睡眠、7日と30日の平均、7日間どうしの変化、周期とずれ、予想、注意点",
+	],
+	["GET", "/api/latest", "最後の睡眠だけ"],
+	[
+		"GET",
+		"/api/days?from=2026-12-17&to=2026-12-23&limit=7",
+		"日ごとの記録。新しい順。from、to、limit (1–366、既定 60)。続きは next",
+	],
 	["GET", "/api/days/2026-12-21", "1日分の記録"],
-	["GET", "/api/stats?days=7", "平均、中央値、就寝と起床の時刻、時間帯と曜日の集計。days は 1–365"],
-	["GET", "/api/rhythm?days=30", "周期、1日のずれ、規則性、エントロピー、睡眠負債、相関などの指標"],
+	[
+		"GET",
+		"/api/sleeps?sort=-minutes&limit=1",
+		"睡眠1回ずつ。from、to、minMinutes、maxMinutes、estimated、sort、limit (1–100、既定 20)",
+	],
+	[
+		"GET",
+		"/api/at?time=2026-12-21T23:00:00%2B09:00",
+		"その時刻の状態 (asleep / awake / unknown) と、その睡眠・前後の睡眠。オフセット必須",
+	],
+	[
+		"GET",
+		"/api/stats?days=7&compare=previous",
+		"平均、中央値、就寝と起床の時刻、時間帯と曜日の集計。days (1–365) か from と to、compare=previous",
+	],
+	[
+		"GET",
+		"/api/rhythm?days=30",
+		"周期、1日のずれ、規則性、エントロピー、睡眠負債、相関などの指標。include=periodogram で periodogram",
+	],
 	["GET", "/api/forecast", "次の睡眠の予想と、過去にさかのぼって測った平均誤差"],
 	["GET", "/api/forecast/methods", "全手法の予想と誤差"],
 	["GET", "/api/forecast/history?method=two-process", "過去の予想と実際の差"],
 	["GET", "/api/health", "稼働状況と最終更新"],
-	["GET", "/sleep.csv", "CSV。from と to で絞れる"],
+	["GET", "/sleep.csv", "CSV。全件。from と to で絞れる"],
 	["GET", "/sleep.json", "CSV と同じ列の全記録"],
 	["GET", "/sleep.ics", "カレンダー購読用"],
 ];
-const CURL_EXAMPLE = `curl ${SITE}/api/latest`;
+const CURL_EXAMPLE = `curl ${SITE}/api/overview`;
 
 export function docsMd(): string {
 	return `${front("1zsleep API", DOCS_DESCRIPTION, "/docs", DOCS_UPDATED)}
@@ -107,13 +134,19 @@ ${DOCS.map(([m, p, d]) => `| ${m} | \`${p}\` | ${d} |`).join("\n")}
 
 仕様: [openapi.json](${SITE}/openapi.json)
 
+## エラー
+
+エラーは \`application/problem+json\` (RFC 9457) で、\`type\`、\`title\`、\`status\`、\`detail\`、\`code\`、必要なら \`parameter\` と \`hint\` を返します。\`hint\` に直し方があります。\`type\` は ${SITE}/docs#errors です。知らないクエリパラメータや繰り返しは 400 になります。
+
+成功した REST・CSV・ICS の応答には本文から作る \`ETag\` が付き、\`If-None-Match\` が一致すれば 304 を本文なしで返します。\`nextUpdateAt\` は次の更新予定 (0:00 JST) です。
+
 ## CLI
 
 \`\`\`sh
 ${CLI_RUN}
 \`\`\`
 
-\`latest\`、\`day\`、\`days\`、\`stats\`、\`rhythm\`、\`forecast\`、\`csv\`、\`health\`。結果は JSON で、\`--text\` を付けると短い文になります。
+\`overview\`、\`latest\`、\`day\`、\`days\`、\`sleeps\`、\`at\`、\`stats\`、\`rhythm\`、\`forecast\`、\`csv\`、\`health\`。結果は JSON で、\`--text\` を付けると短い文に、\`--fields a,b.c\` で選んだ項目だけになります。\`forecast --methods\` と \`forecast --history\` もあります。
 
 ## SKILL
 
@@ -127,7 +160,7 @@ ${SKILL_ADD}
 ${MCP_ADD}
 \`\`\`
 
-ツール: \`get_latest_sleep\`、\`list_sleep_days\`、\`get_sleep_stats\`、\`get_sleep_rhythm\`、\`forecast_next_sleep\`
+ツール: \`get_sleep_overview\` (まずこれ)、\`find_sleeps\`、\`list_sleep_days\`、\`get_sleep_stats\`、\`get_sleep_rhythm\`、\`forecast_next_sleep\`
 
 ## 記録の決め方
 
@@ -163,8 +196,12 @@ ${summary(data)}
 
 - [API の使い方](${SITE}/docs.md): エンドポイント、CLI、SKILL、MCP、記録の決め方
 - [OpenAPI](${SITE}/openapi.json): API の仕様
+- [概要](${SITE}/api/overview): 最後の睡眠、平均、変化、リズム、予想、注意点を1回で返す JSON。まずこれ
 - [最後の睡眠](${SITE}/api/latest): JSON
-- [日ごとの記録](${SITE}/api/days): JSON
+- [日ごとの記録](${SITE}/api/days): JSON。limit と next で続き
+- [睡眠1回ずつ](${SITE}/api/sleeps): 絞り込みと並べ替え。最長は sort=-minutes&limit=1
+- [ある時刻の状態](${SITE}/api/at?time=2026-12-21T23:00:00%2B09:00): asleep / awake / unknown と前後の睡眠
+- [集計](${SITE}/api/stats): 平均などの JSON。compare=previous で前の期間と比較
 - [リズム](${SITE}/api/rhythm): 周期、ずれ、規則性などの JSON
 - [次の睡眠の予想](${SITE}/api/forecast): JSON
 - [全手法の予想](${SITE}/api/forecast/methods): 手法ごとの予想と過去の誤差の JSON
@@ -197,6 +234,9 @@ ${pages.map((p) => `- [${p.title}](${SITE}${p.path}): ${p.description}`).join("\
 
 - [llms.txt](${SITE}/llms.txt)
 - [OpenAPI](${SITE}/openapi.json)
+- [睡眠の概要 API](${SITE}/api/overview)
+- [睡眠1回ずつ API](${SITE}/api/sleeps)
+- [時刻の状態 API](${SITE}/api/at?time=2026-12-21T23:00:00%2B09:00)
 `;
 
 /** /.well-known/search。日付か言葉に合う部分だけ返す */
@@ -220,6 +260,15 @@ export function search(q: string, data: Data | null): string {
 	if (/決め方|method|how|仕組/.test(text))
 		hits.push(
 			`## [記録の決め方](${SITE}/docs)\n\n電気を消した時刻から、次につけた時刻までを睡眠とします。3時間より短いものは数えません。`,
+		);
+	if (
+		/overview|summary|longest|shortest|when|asleep|awake|概要|最長|最短|いつ|寝ていた|起きていた/.test(
+			text,
+		) &&
+		!m
+	)
+		hits.push(
+			`## [睡眠の概要](${SITE}/api/overview)\n\nまずはこれ。最後の睡眠、7日と30日の平均、変化、リズム、予想、注意点。\n\n- 最長の睡眠: ${SITE}/api/sleeps?sort=-minutes&limit=1\n- ある時刻の状態: ${SITE}/api/at?time=2026-12-21T23:00:00%2B09:00`,
 		);
 	if (/latest|last|average|recent|sleep|睡眠|平均|最後|最近|昨日|寝|起き|時間/.test(text) && !m)
 		hits.push(

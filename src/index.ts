@@ -10,6 +10,7 @@ import {
 	HOUR,
 	isDate,
 	load,
+	nextUpdateAt,
 	parseLights,
 	publish,
 } from "./data.ts";
@@ -28,7 +29,8 @@ const CORS = {
 	"access-control-allow-origin": "*",
 	"access-control-allow-methods": "GET, HEAD, POST, OPTIONS",
 	"access-control-allow-headers":
-		"content-type, accept, mcp-protocol-version, mcp-session-id, a2a-version",
+		"content-type, accept, if-none-match, mcp-protocol-version, mcp-session-id, a2a-version",
+	"access-control-expose-headers": "etag",
 };
 const LINKS = [
 	'</llms.txt>; rel="describedby"; type="text/plain"',
@@ -95,8 +97,43 @@ const json = (value: unknown, headers: Record<string, string> = {}, status = 200
 const markdown = (body: string, headers: Record<string, string> = {}) =>
 	send(body, "text/markdown; charset=utf-8", { vary: "Accept", ...headers });
 const plain = (body: string) => send(body, "text/plain; charset=utf-8");
-const error = (status: number, code: string, message: string) =>
-	json({ error: { code, message, docs: `${SITE}/docs` } }, { "cache-control": "no-store" }, status);
+
+const TITLES: Record<number, string> = {
+	400: "Bad Request",
+	401: "Unauthorized",
+	404: "Not Found",
+	405: "Method Not Allowed",
+	500: "Internal Server Error",
+};
+/** RFC 9457 の application/problem+json */
+function problem(
+	status: number,
+	code: string,
+	detail: string,
+	extra: { parameter?: string; hint?: string } = {},
+): Response {
+	const body = {
+		type: `${SITE}/docs#errors`,
+		title: TITLES[status] ?? "Error",
+		status,
+		detail,
+		code,
+		...(extra.parameter ? { parameter: extra.parameter } : {}),
+		...(extra.hint ? { hint: extra.hint } : {}),
+	};
+	return send(
+		JSON.stringify(body),
+		"application/problem+json; charset=utf-8",
+		{ "cache-control": "no-store" },
+		status,
+	);
+}
+const error = (
+	status: number,
+	code: string,
+	message: string,
+	extra: { parameter?: string; hint?: string } = {},
+) => problem(status, code, message, extra);
 
 const digest = (s: string) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
 const hex = (b: ArrayBuffer) =>
@@ -106,9 +143,14 @@ const hex = (b: ArrayBuffer) =>
 async function receive(req: Request): Promise<Response> {
 	const given = await digest(req.headers.get("authorization") ?? "");
 	if (!crypto.subtle.timingSafeEqual(given, await digest(`Bearer ${env.PUBLISH_TOKEN}`)))
-		return error(401, "unauthorized", "Unauthorized");
+		return error(401, "unauthorized", "Unauthorized", {
+			hint: "Send Authorization: Bearer <PUBLISH_TOKEN>.",
+		});
 	const lights = parseLights(await req.json().catch(() => null));
-	if (!lights) return error(400, "invalid_data", "Invalid data");
+	if (!lights)
+		return error(400, "invalid_data", "Invalid data", {
+			hint: 'Send {"lights":[{"at":"2026-12-21T15:00:00Z","on":false}]} with at not in the future.',
+		});
 	const total = await addLights(lights);
 	if (new URL(req.url).searchParams.has("publish") || !(await load())) await publish();
 	return json({ ok: true, total }, { "cache-control": "no-store" });
@@ -146,7 +188,7 @@ function ics(data: Data | null): string {
 		`DTSTAMP:${f(data!.updatedAt)}`,
 		`DTSTART:${f(s.start)}`,
 		`DTEND:${f(s.end)}`,
-		`SUMMARY:睡眠`,
+		"SUMMARY:睡眠",
 		"TRANSP:TRANSPARENT",
 		"END:VEVENT",
 	]);
@@ -198,7 +240,9 @@ async function rpc(
 	handle: (msg: unknown, data: Data | null) => unknown,
 ): Promise<Response> {
 	if (req.method !== "POST")
-		return error(405, "method_not_allowed", "Use POST with a JSON-RPC message");
+		return error(405, "method_not_allowed", "Use POST with a JSON-RPC message", {
+			hint: "POST one JSON-RPC 2.0 message to /mcp or /a2a.",
+		});
 	let msg: unknown;
 	try {
 		msg = await req.json();
@@ -209,6 +253,107 @@ async function rpc(
 	if (reply === null) return new Response(null, { status: 202, headers: CORS });
 	return json(reply, { "cache-control": "no-store" });
 }
+
+// ---- クエリの検証 ----
+
+const API_PARAMS: Record<string, string[]> = {
+	"/api/overview": [],
+	"/api/latest": [],
+	"/api/days": ["from", "to", "limit"],
+	"/api/stats": ["days", "from", "to", "compare"],
+	"/api/rhythm": ["days", "include"],
+	"/api/sleeps": ["from", "to", "minMinutes", "maxMinutes", "estimated", "sort", "limit"],
+	"/api/at": ["time"],
+	"/api/forecast": [],
+	"/api/forecast/methods": [],
+	"/api/forecast/history": ["method"],
+	"/api/health": [],
+};
+const DAY_PATH = /^\/api\/days\/[^/]+$/;
+function allowedFor(path: string): string[] | null {
+	if (Object.hasOwn(API_PARAMS, path)) return API_PARAMS[path]!;
+	if (DAY_PATH.test(path)) return [];
+	return null;
+}
+function validateQuery(q: URLSearchParams, allowed: string[]) {
+	const allowedText = allowed.length
+		? allowed.join(", ")
+		: "none (this endpoint takes no query parameters)";
+	for (const name of new Set(q.keys())) {
+		if (!allowed.includes(name)) {
+			const near = agents.closest(name, allowed);
+			throw new agents.InputError(`Unknown query parameter "${name}". Allowed: ${allowedText}.`, {
+				parameter: name,
+				hint: allowed.length
+					? near
+						? `Did you mean "${near}"? Allowed: ${allowedText}.`
+						: `Remove "${name}"; allowed: ${allowedText}.`
+					: `This endpoint takes no query parameters; remove "${name}".`,
+			});
+		}
+		if (q.getAll(name).length > 1)
+			throw new agents.InputError(
+				`Query parameter "${name}" was given more than once. Allowed: ${allowedText}.`,
+				{ parameter: name, hint: `Pass ${name} once.` },
+			);
+	}
+}
+function numberParam(
+	q: URLSearchParams,
+	name: string,
+	min: number,
+	max?: number,
+	fallback?: number,
+): number | undefined {
+	const raw = q.get(name);
+	if (raw === null) return fallback;
+	const range = max === undefined ? `of ${min} or more` : `from ${min} to ${max}`;
+	if (!/^-?\d+$/.test(raw))
+		throw new agents.InputError(`${name} must be an integer ${range}`, {
+			parameter: name,
+			hint: `Pass ${name} as a whole number${fallback !== undefined ? `, e.g. ${name}=${fallback}` : ""}.`,
+		});
+	const n = Number(raw);
+	if (!Number.isSafeInteger(n) || n < min || (max !== undefined && n > max))
+		throw new agents.InputError(`${name} must be an integer ${range}`, {
+			parameter: name,
+			hint:
+				max === undefined
+					? `Use ${name} as a whole number of ${min} or more.`
+					: `Use ${name} from ${min} to ${max}.`,
+		});
+	return n;
+}
+
+/** 不明なパスに、一番近い実在のパスを出す */
+const API_PATHS = [
+	"/api/overview",
+	"/api/latest",
+	"/api/days",
+	"/api/stats",
+	"/api/rhythm",
+	"/api/sleeps",
+	"/api/at",
+	"/api/forecast",
+	"/api/forecast/methods",
+	"/api/forecast/history",
+	"/api/health",
+	"/sleep.csv",
+	"/sleep.json",
+	"/sleep.ics",
+	"/docs",
+	"/openapi.json",
+	"/llms.txt",
+];
+const WELL_KNOWN = [
+	"/.well-known/search",
+	"/.well-known/api-catalog",
+	"/.well-known/ai-catalog.json",
+	"/.well-known/agent-card.json",
+	"/.well-known/agent-skills/index.json",
+	"/.well-known/agent-skills/read-sleep/SKILL.md",
+	"/.well-known/poppy.json",
+];
 
 async function route(req: Request): Promise<Response> {
 	const url = new URL(req.url);
@@ -227,6 +372,8 @@ async function route(req: Request): Promise<Response> {
 			status: 301,
 			headers: { location: `${insecure ? SITE : url.origin}${tidy}${url.search}`, ...CORS },
 		});
+	const allowed = allowedFor(path);
+	if (allowed) validateQuery(url.searchParams, allowed);
 
 	const card = { "cache-control": "public, max-age=3600" };
 	switch (path) {
@@ -256,16 +403,68 @@ async function route(req: Request): Promise<Response> {
 			return send(CLI, "text/javascript; charset=utf-8");
 		case "/openapi.json":
 			return json(agents.openapi);
+		case "/api/overview":
+			return json(agents.getOverview(await load()));
 		case "/api/latest":
 			return json(agents.latest(await load()));
-		case "/api/days":
+		case "/api/days": {
+			const q = url.searchParams;
+			const limit = numberParam(q, "limit", 1, 366, 60)!;
 			return json(
-				agents.listDays(await load(), url.searchParams.get("from"), url.searchParams.get("to")),
+				agents.listDays(await load(), q.get("from") ?? undefined, q.get("to") ?? undefined, limit),
 			);
-		case "/api/stats":
-			return json(agents.getStats(await load(), Number(url.searchParams.get("days") ?? 7)));
-		case "/api/rhythm":
-			return json(agents.getRhythm(await load(), Number(url.searchParams.get("days") ?? 30)));
+		}
+		case "/api/sleeps": {
+			const q = url.searchParams;
+			const estimated = q.get("estimated");
+			if (estimated !== null && estimated !== "true" && estimated !== "false")
+				throw new agents.InputError("estimated must be true or false", {
+					parameter: "estimated",
+					hint: "Use estimated=true or estimated=false, or omit it.",
+				});
+			return json(
+				agents.getSleeps(await load(), {
+					from: q.get("from") ?? undefined,
+					to: q.get("to") ?? undefined,
+					minMinutes: numberParam(q, "minMinutes", 0),
+					maxMinutes: numberParam(q, "maxMinutes", 0),
+					estimated: estimated === null ? undefined : estimated === "true",
+					sort: q.get("sort") ?? undefined,
+					limit: numberParam(q, "limit", 1, 100, 20),
+				}),
+			);
+		}
+		case "/api/at":
+			return json(agents.getAt(await load(), url.searchParams.get("time") ?? undefined));
+		case "/api/stats": {
+			const q = url.searchParams;
+			const rawDays = q.get("days");
+			return json(
+				agents.getStats(await load(), {
+					days: rawDays === null ? undefined : numberParam(q, "days", 1, 365),
+					from: q.get("from") ?? undefined,
+					to: q.get("to") ?? undefined,
+					compare: q.get("compare") ?? undefined,
+				}),
+			);
+		}
+		case "/api/rhythm": {
+			const q = url.searchParams;
+			const rawDays = q.get("days");
+			const include = q.get("include");
+			if (include !== null && include !== "periodogram")
+				throw new agents.InputError('include must be "periodogram"', {
+					parameter: "include",
+					hint: "Use include=periodogram to add the periodogram, or omit include.",
+				});
+			return json(
+				agents.getRhythm(
+					await load(),
+					rawDays === null ? 30 : numberParam(q, "days", 1, 365)!,
+					include === "periodogram",
+				),
+			);
+		}
 		case "/api/forecast":
 			return json(agents.getForecast(await load()));
 		case "/api/forecast/methods":
@@ -281,22 +480,37 @@ async function route(req: Request): Promise<Response> {
 				: Date.now() - Date.parse(data.updatedAt) > 26 * HOUR
 					? "stale"
 					: "ok";
-			return json({ status, updatedAt: data?.updatedAt ?? null }, { "cache-control": "no-store" });
+			return json(
+				{ status, updatedAt: data?.updatedAt ?? null, nextUpdateAt: nextUpdateAt(data?.updatedAt) },
+				{ "cache-control": "no-store" },
+			);
 		}
 		case "/sleep.csv": {
 			const q = url.searchParams;
-			const { days: list } = agents.listDays(await load(), q.get("from"), q.get("to"));
+			const list = agents.listAllDays(
+				await load(),
+				q.get("from") ?? undefined,
+				q.get("to") ?? undefined,
+			);
 			return send(csv(list), "text/csv; charset=utf-8");
 		}
 		case "/sleep.json": {
 			const data = await load();
-			return json({ updatedAt: data?.updatedAt ?? null, sleeps: records(data) });
+			return json({
+				updatedAt: data?.updatedAt ?? null,
+				nextUpdateAt: nextUpdateAt(data?.updatedAt),
+				sleeps: records(data),
+			});
 		}
 		case "/sleep.ics":
 			return send(ics(await load()), "text/calendar; charset=utf-8");
 		case "/.well-known/search": {
 			const q = url.searchParams.get("q")?.slice(0, 200).trim();
-			if (!q) return error(400, "missing_query", "q is required");
+			if (!q)
+				return error(400, "missing_query", "q is required", {
+					parameter: "q",
+					hint: "Pass q, e.g. ?q=latest or ?q=2026-12-21.",
+				});
 			return markdown(search(q, await load()), { "accept-query": "q", "x-robots-tag": "noindex" });
 		}
 		case "/.well-known/api-catalog":
@@ -377,12 +591,34 @@ async function route(req: Request): Promise<Response> {
 	if (page) return page;
 	const day = path.match(/^\/api\/days\/([^/]+)$/)?.[1];
 	if (day) {
-		if (!isDate(day)) return error(400, "invalid_date", "Use a date like 2026-12-21");
-		const found = agents.listDays(await load(), day, day).days[0];
-		return found ? json(found) : error(404, "not_found", `No record for ${day}`);
+		if (!isDate(day))
+			return error(400, "invalid_date", "Use a date like 2026-12-21", {
+				parameter: "date",
+				hint: "Pass a real calendar date as YYYY-MM-DD, e.g. 2026-12-21.",
+			});
+		const data = await load();
+		const found = agents.listDays(data, day, day, 1).days[0];
+		if (found)
+			return json({
+				updatedAt: data?.updatedAt ?? null,
+				nextUpdateAt: nextUpdateAt(data?.updatedAt),
+				...found,
+			});
+		const list = data ? days(data) : [];
+		const hint = list.length
+			? `Recorded days are ${list.at(-1)!.date} to ${list[0]!.date}. Nearest recorded day: /api/days/${day < list.at(-1)!.date ? list.at(-1)!.date : day > list[0]!.date ? list[0]!.date : day}`
+			: "No sleep has been recorded yet. Data is published at 0:00 JST after a night of sleep.";
+		return error(404, "not_found", `No record for ${day}`, { parameter: "date", hint });
 	}
-	if (path.startsWith("/api/") || path.startsWith("/.well-known/"))
-		return error(404, "not_found", `Not found. See ${SITE}/llms.txt`);
+	if (path.startsWith("/api/") || path.startsWith("/.well-known/")) {
+		const options = path.startsWith("/api/") ? API_PATHS : WELL_KNOWN;
+		const near = agents.closest(path, options);
+		return error(404, "not_found", `Not found: ${path}`, {
+			hint: near
+				? `Did you mean ${near}? See ${SITE}/llms.txt for every endpoint.`
+				: `See ${SITE}/llms.txt for every endpoint.`,
+		});
+	}
 	if (req.headers.get("accept")?.includes("text/html") && !shouldServeMarkdown(req).serve)
 		return send(
 			renderMissing(),
@@ -393,17 +629,47 @@ async function route(req: Request): Promise<Response> {
 	return createNotFoundResponse(path, { baseUrl: SITE });
 }
 
+/** REST・CSV・ICS の成功応答に、本文から作る強い ETag と If-None-Match の 304 を付ける */
+const TAGGED = /^(?:application\/(?:json|problem\+json)|text\/(?:csv|calendar))(?:;|$)/;
+async function tag(req: Request, res: Response): Promise<Response> {
+	const type = res.headers.get("content-type") ?? "";
+	if ((req.method !== "GET" && req.method !== "HEAD") || res.status !== 200 || !TAGGED.test(type))
+		return res;
+	const body = await res.text();
+	const etag = `"${hex(await digest(body))}"`;
+	const headers = new Headers(res.headers);
+	headers.set("etag", etag);
+	const compared = req.headers.get("if-none-match");
+	const matched = compared?.split(",").some((part) => {
+		const t = part.trim();
+		return t === "*" || t.replace(/^W\//i, "") === etag;
+	});
+	if (matched) {
+		headers.delete("content-type");
+		headers.delete("content-length");
+		return new Response(null, { status: 304, headers });
+	}
+	return new Response(body, { status: res.status, statusText: res.statusText, headers });
+}
+
 export default {
 	async fetch(req): Promise<Response> {
 		try {
-			const res = await route(req);
+			const routed = await route(req);
+			const res = await tag(req, routed);
 			// JSON は読むためのもので、検索結果には出さない
 			if (new URL(req.url).pathname.startsWith("/api/")) res.headers.set("x-robots-tag", "noindex");
 			return req.method === "HEAD" ? new Response(null, res) : res;
 		} catch (e) {
-			if (e instanceof agents.InputError) return error(400, "invalid_parameter", e.message);
+			if (e instanceof agents.InputError)
+				return problem(400, "invalid_parameter", e.message, {
+					parameter: e.parameter,
+					hint: e.hint,
+				});
 			console.error("request failed", e);
-			return error(500, "internal", "Internal error");
+			return problem(500, "internal", "Internal error", {
+				hint: "Retry later; if it keeps failing, check /api/health.",
+			});
 		}
 	},
 	async scheduled(event) {
