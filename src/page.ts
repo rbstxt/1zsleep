@@ -11,7 +11,7 @@ const CSS = `
 html{scroll-padding-top:4rem}
 body{margin:0;background:var(--bg);color:var(--fg);font:400 .9375rem/1.6 Geist,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
-a:hover{text-decoration:underline;text-underline-offset:.25em}
+@media(hover:hover){a:hover{text-decoration:underline;text-underline-offset:.25em}}
 :focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 p{margin:0}
 small{font-size:.75rem;color:var(--dim)}
@@ -19,6 +19,7 @@ small{font-size:.75rem;color:var(--dim)}
 .top,main{max-width:66rem;margin:0 auto;padding-inline:1.5rem}
 .top{display:flex;align-items:center;gap:0 1.5rem;min-height:4rem}
 .top nav,.seg{display:flex;gap:1.25rem}.top nav a,.seg a{color:var(--dim);padding:.25rem 0}
+.top a:hover,.seg a:hover{text-decoration:none}@media(hover:hover){.top nav a:hover,.seg a:hover{color:var(--fg)}}
 .top nav a[aria-current],.seg a[aria-current]{color:var(--fg);box-shadow:0 1px var(--fg)}
 .top>a{display:flex;align-items:center;gap:.625rem;margin-right:auto;font-weight:500}
 .top svg{width:1rem;height:1.25rem}
