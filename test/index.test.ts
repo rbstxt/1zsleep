@@ -158,5 +158,5 @@ it("serves the CLI and the same skill as the repository", async () => {
 	expect(await (await get("/cli.mjs")).text()).toMatch(/^#!\/usr\/bin\/env node/);
 	const skill = await (await get("/.well-known/agent-skills/read-sleep/SKILL.md")).text();
 	expect(skill).toMatch(/^---\nname: read-sleep\ndescription: Read /);
-	expect(skill).toContain("npx -y github:rbstxt/1zsleep latest");
+	expect(skill).toContain("curl -fsSL https://sleep.1zworks.com/cli.mjs | node - latest");
 });

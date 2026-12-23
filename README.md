@@ -12,8 +12,8 @@
 ## 使う
 
 ```sh
-npx -y github:rbstxt/1zsleep latest   # CLI
-npx skills add rbstxt/1zsleep         # SKILL
+curl -fsSL https://sleep.1zworks.com/cli.mjs | node - latest   # CLI
+npx skills add rbstxt/1zsleep   # SKILL
 claude mcp add --transport http sleep https://sleep.1zworks.com/mcp
 ```
 

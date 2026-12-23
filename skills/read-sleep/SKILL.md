@@ -13,10 +13,10 @@ Read-only, no authentication. Data changes once a day at 0:00 JST.
 Needs Node.js 22 or later. Prints JSON; add `--text` for short text.
 
 ```sh
-npx -y github:rbstxt/1zsleep latest
-npx -y github:rbstxt/1zsleep day 2026-12-21
-npx -y github:rbstxt/1zsleep days --from 2026-12-17 --to 2026-12-23
-npx -y github:rbstxt/1zsleep stats --days 30
+curl -fsSL https://sleep.1zworks.com/cli.mjs | node - latest
+curl -fsSL https://sleep.1zworks.com/cli.mjs | node - day 2026-12-21
+curl -fsSL https://sleep.1zworks.com/cli.mjs | node - days --from 2026-12-17 --to 2026-12-23
+curl -fsSL https://sleep.1zworks.com/cli.mjs | node - stats --days 30
 ```
 
 Exit codes: 0 ok, 1 request failed (including no record for that day), 2 wrong usage. Errors are JSON on stderr.

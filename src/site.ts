@@ -4,7 +4,7 @@ export const DESCRIPTION =
 export const DOCS_DESCRIPTION =
 	"睡眠時間を読み取る API、CLI、SKILL、MCP サーバーの使い方。認証は不要で、JSON、CSV、カレンダー、Markdown で取得できる。";
 export const MCP_ADD = `claude mcp add --transport http sleep ${SITE}/mcp`;
-export const CLI_RUN = "npx -y github:rbstxt/1zsleep latest";
+export const CLI_RUN = `curl -fsSL ${SITE}/cli.mjs | node - latest`;
 export const SKILL_ADD = "npx skills add rbstxt/1zsleep";
 /** /docs の内容を変えた日 */
 export const DOCS_UPDATED = "2026-12-23";
