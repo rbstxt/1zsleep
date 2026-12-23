@@ -1,7 +1,10 @@
 import COPY from "./copy.json";
+import { imagePath } from "./seo.ts";
 import { SEARCH_HELP, SITE } from "./site.ts";
 
 const CSS = `
+@font-face{font-family:Geist;src:url(/fonts/geist.woff2) format("woff2");font-weight:400 500;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(/fonts/geist-mono.woff2) format("woff2");font-display:swap}
 :root{color-scheme:light dark;--bg:#fff;--fg:#0c0c0c;--dim:#666;--soft:#b4b4b4;--line:#e2e2e2;--fill:#f5f5f5;--side:9.5rem}
 @media(prefers-color-scheme:dark){:root{--bg:#0c0c0c;--fg:#fafafa;--dim:#a0a0a0;--soft:#5c5c5c;--line:#2a2a2a;--fill:#181818}}
 *{box-sizing:border-box}
@@ -115,8 +118,7 @@ tbody .track .lane{top:auto;bottom:.375rem;height:calc(var(--n,1)*1.2rem)}
 }
 `;
 
-const FONT = `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono&display=swap">`;
+const FONT = `<link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>`;
 const NAV = [
 	["/sleep", COPY.nav.sleep],
 	["/rhythm", COPY.nav.rhythm],
@@ -151,10 +153,12 @@ export type Shell = {
 	/** 更新のたびに変わる値。貼られた画像が古いまま残らないように付ける */
 	version: number | null;
 	summary?: string | undefined;
+	/** 検索結果に出すか */
+	index: boolean;
 };
 
 export function shell(p: Shell): string {
-	const title = p.title === "1zsleep" ? p.title : `${p.title} | 1zsleep`;
+	const title = p.title.startsWith("1zsleep") ? p.title : `${p.title} | 1zsleep`;
 	const nav = NAV.map(
 		([href, label]) =>
 			`<a href="${href}"${p.path === href || p.path.startsWith(`${href}/`) ? ' aria-current="page"' : ""}>${label}</a>`,
@@ -166,17 +170,24 @@ export function shell(p: Shell): string {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
 <meta name="description" content="${esc(p.description)}">
+<meta name="robots" content="${p.index ? "index,follow,max-image-preview:large,max-snippet:-1" : "noindex,follow"}">
 <link rel="canonical" href="${SITE}${p.path}">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0c0c0c" media="(prefers-color-scheme:dark)">
 <link rel="alternate" type="text/markdown" href="${p.alternate}">
 <link rel="alternate" type="text/calendar" href="/sleep.ics">
 <link rel="describedby" type="text/plain" href="/llms.txt">
 <link rel="ai-catalog" href="/.well-known/ai-catalog.json">
+<meta property="og:site_name" content="1zsleep">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${esc(p.summary ?? p.description)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="${SITE}${p.path}">
-<meta property="og:image" content="${SITE}${p.path === "/" ? "/og" : `/og${p.path}`}.png${p.version ? `?v=${p.version}` : ""}">
+<meta property="og:image" content="${SITE}${imagePath(p.path)}${p.version ? `?v=${p.version}` : ""}">
 <meta property="og:image:alt" content="${title}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -193,7 +204,7 @@ ${FONT}
 <script src="/webmcp.js" defer></script>
 </head>
 <body>
-<header class="top"><a href="/">${LOGO}1zsleep</a><nav>${nav}</nav></header>
+<header class="top"><a href="/">${LOGO}1zsleep</a><nav aria-label="メイン">${nav}</nav></header>
 <main>
 ${p.body}
 </main>

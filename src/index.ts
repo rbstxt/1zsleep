@@ -19,8 +19,9 @@ import { toPng, toSvg } from "./draw.ts";
 import { figure } from "./figures.ts";
 import { ogImage } from "./og.ts";
 import { APP_JS } from "./page.ts";
-import { type Context, find, PAGE_LIST, renderHtml, renderMd } from "./pages.ts";
-import { SITE } from "./site.ts";
+import { type Context, find, PAGE_LIST, renderHtml, renderMd, renderMissing } from "./pages.ts";
+import { font, FONTS, icon, ICON, ICONS, INDEXNOW, MANIFEST, notify, sitemap } from "./seo.ts";
+import { DOCS_UPDATED, SITE } from "./site.ts";
 import { WEBMCP } from "./webmcp.js.ts";
 
 const CORS = {
@@ -38,12 +39,10 @@ const LINKS = [
 	'</sitemap.xml>; rel="sitemap"',
 ].join(", ");
 const CSP =
-	"default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+	"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 /** リンクの埋め込みを作るボットには、エージェント扱いせず OGP のある HTML を返す */
 const PREVIEW =
 	/Discordbot|Twitterbot|Slackbot|facebookexternalhit|TelegramBot|LINE|WhatsApp|Bluesky|Mastodon/i;
-
-const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#0c0c0c"/><g fill="#fafafa"><rect x="9" y="7" width="13" height="5"/><rect x="6" y="14" width="16" height="5"/><rect x="12" y="21" width="14" height="5"/></g></svg>`;
 
 const AI_BOTS = [
 	"OAI-SearchBot",
@@ -173,6 +172,7 @@ function negotiate(req: Request, path: string, page: () => string, md: () => str
 		vary: "Accept",
 		link: `<${alt}>; rel="alternate"; type="text/markdown", ${LINKS}`,
 		"content-security-policy": CSP,
+		"strict-transport-security": "max-age=31536000",
 	});
 }
 
@@ -219,6 +219,14 @@ async function route(req: Request): Promise<Response> {
 	if (path === "/a2a") return rpc(req, agents.a2a);
 	if (req.method !== "GET" && req.method !== "HEAD")
 		return error(405, "method_not_allowed", "Use GET");
+	// 同じ中身を2つの URL で出さない
+	const tidy = path === "/index.html" ? "/" : path.replace(/(?<=.)\/+$/, "");
+	const insecure = url.protocol === "http:" && url.hostname === new URL(SITE).hostname;
+	if (insecure || tidy !== path)
+		return new Response(null, {
+			status: 301,
+			headers: { location: `${insecure ? SITE : url.origin}${tidy}${url.search}`, ...CORS },
+		});
 
 	const card = { "cache-control": "public, max-age=3600" };
 	switch (path) {
@@ -232,14 +240,14 @@ async function route(req: Request): Promise<Response> {
 			return plain(ROBOTS);
 		case "/sitemap.xml": {
 			const data = await load();
-			const mod = data ? `<lastmod>${data.updatedAt}</lastmod>` : "";
-			return send(
-				`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${PAGE_LIST.map((p) => `<url><loc>${SITE}${p.path}</loc>${p.fixed ? "" : mod}</url>`).join("")}</urlset>\n`,
-				"application/xml; charset=utf-8",
-			);
+			return send(sitemap(PAGE_LIST, data, DOCS_UPDATED), "application/xml; charset=utf-8");
 		}
 		case "/icon.svg":
 			return send(ICON, "image/svg+xml", { "cache-control": "public, max-age=86400" });
+		case "/manifest.webmanifest":
+			return json(MANIFEST, { ...card, "content-type": "application/manifest+json" });
+		case `/${INDEXNOW}.txt`:
+			return plain(INDEXNOW);
 		case "/app.js":
 			return send(APP_JS, "text/javascript; charset=utf-8");
 		case "/webmcp.js":
@@ -320,6 +328,21 @@ async function route(req: Request): Promise<Response> {
 		case "/.well-known/agent-skills/read-sleep/SKILL.md":
 			return markdown(agents.SKILL);
 	}
+	const forever = { "cache-control": "public, max-age=31536000, immutable", ...CORS };
+	if (Object.hasOwn(FONTS, path))
+		return new Response(font(FONTS[path]!), {
+			headers: { "content-type": "font/woff2", ...forever },
+		});
+	if (Object.hasOwn(ICONS, path)) {
+		const ico = path.endsWith(".ico");
+		return new Response(await icon(ICONS[path]!, ico), {
+			headers: {
+				"content-type": ico ? "image/x-icon" : "image/png",
+				"cache-control": "public, max-age=86400",
+				...CORS,
+			},
+		});
+	}
 	const og = path.match(/^\/og(\/.+)?\.png$/);
 	if (og) {
 		const data = await load();
@@ -360,6 +383,13 @@ async function route(req: Request): Promise<Response> {
 	}
 	if (path.startsWith("/api/") || path.startsWith("/.well-known/"))
 		return error(404, "not_found", `Not found. See ${SITE}/llms.txt`);
+	if (req.headers.get("accept")?.includes("text/html") && !shouldServeMarkdown(req).serve)
+		return send(
+			renderMissing(),
+			"text/html; charset=utf-8",
+			{ vary: "Accept", "cache-control": "no-store", "content-security-policy": CSP },
+			404,
+		);
 	return createNotFoundResponse(path, { baseUrl: SITE });
 }
 
@@ -367,6 +397,8 @@ export default {
 	async fetch(req): Promise<Response> {
 		try {
 			const res = await route(req);
+			// JSON は読むためのもので、検索結果には出さない
+			if (new URL(req.url).pathname.startsWith("/api/")) res.headers.set("x-robots-tag", "noindex");
 			return req.method === "HEAD" ? new Response(null, res) : res;
 		} catch (e) {
 			if (e instanceof agents.InputError) return error(400, "invalid_parameter", e.message);
@@ -377,5 +409,10 @@ export default {
 	async scheduled(event) {
 		const data = await publish(event.scheduledTime);
 		console.log("published", data.sleeps.length);
+		const latest = days(data).find((d) => d.minutes);
+		await notify([
+			...PAGE_LIST.filter((p) => !p.fixed).map((p) => p.path),
+			...(latest ? [`/sleep/${latest.date}`] : []),
+		]);
 	},
 } satisfies ExportedHandler;

@@ -34,6 +34,7 @@ import { ADOPTED, type MethodForecast } from "./forecast.ts";
 import { DOCS, docsMd, front, homeMd } from "./markdown.ts";
 import { esc, shell } from "./page.ts";
 import { type Rhythm, rhythm } from "./rhythm.ts";
+import { datasetLd, graph, imagePath } from "./seo.ts";
 import { CLI_RUN, DOCS_UPDATED, MCP_ADD, SITE, SKILL_ADD } from "./site.ts";
 
 /** forecasts は採用中の手法が先頭。予想できなければ空 */
@@ -43,7 +44,8 @@ export type Context = {
 	/** ?days= の値 */
 	days: string | null;
 };
-type Copy = { title: string; description: string; lead?: string };
+/** seo は検索結果とタブに出す題。なければ title */
+type Copy = { title: string; seo?: string; description: string; lead?: string };
 type Page = {
 	copy: Copy;
 	html: (c: Context) => string;
@@ -51,6 +53,8 @@ type Page = {
 	/** 中身が記録で変わらないページ */
 	fixed?: true;
 	ld?: (c: Context) => object;
+	/** 中身がなく、検索結果に出さないページ */
+	hidden?: boolean;
 	summary?: (c: Context) => string | undefined;
 };
 
@@ -158,36 +162,11 @@ function nextSleep(f: MethodForecast | undefined, title: string): string {
 <small>就寝 ${at(f.bedtimeEarliest)}〜${at(f.bedtimeLatest)}、誤差 中央値${hm(f.backtest.bedtimeMedianErrorMinutes)}・平均${hm(f.backtest.bedtimeErrorMinutes)}（${f.backtest.count}回）</small></div></section>`;
 }
 
-const datasetLd = ({ data }: Context) => {
-	const list = data ? days(data) : [];
-	return {
-		"@type": "Dataset",
-		name: "睡眠時間",
-		isAccessibleForFree: true,
-		creator: { "@type": "Organization", name: "1zworks", url: "https://1zworks.com/" },
-		...(data && list.length
-			? {
-					dateModified: data.updatedAt,
-					temporalCoverage: `${list.at(-1)!.date}/${list[0]!.date}`,
-				}
-			: {}),
-		distribution: [
-			["application/json", "/api/days"],
-			["text/csv", "/sleep.csv"],
-			["text/calendar", "/sleep.ics"],
-		].map(([encodingFormat, path]) => ({
-			"@type": "DataDownload",
-			encodingFormat,
-			contentUrl: SITE + path,
-		})),
-	};
-};
-
 // ---- ページ ----
 
 const home: Page = {
 	copy: COPY.pages.home,
-	ld: datasetLd,
+	ld: ({ data }) => datasetLd(data),
 	summary: ({ data }) => {
 		const last = data?.sleeps.at(-1);
 		return last && `${duration(period(last).minutes)} (${clock(last.start)}–${clock(last.end)})`;
@@ -202,10 +181,10 @@ const home: Page = {
 		const keys: Metric[] = ["periodHours", "driftMinutesPerDay", "regularityIndex", "midSleepTime"];
 		const shown = list.slice(0, 14);
 		return `<div class="hero"><p>${md(p.end)} ${weekday(p.end.slice(0, 10))}</p>
-<h1>${h}<small>時間</small>${m ? `${m}<small>分</small>` : ""}</h1>
+<h1><span class="sr">睡眠時間 </span>${h}<small>時間</small>${m ? `${m}<small>分</small>` : ""}</h1>
 <p>${clock(p.start)}–${clock(p.end)}</p></div>
 ${panel(
-	`<section class="wide">${columns(shown, stats(list, 14).averageMinutes)}<div class="under">${key(shown)}${save("lengths", 14)}</div></section>`,
+	`<section class="wide"><h2 class="sr">${COPY.pages.sleep.title}</h2>${columns(shown, stats(list, 14).averageMinutes)}<div class="under">${key(shown)}${save("lengths", 14)}</div></section>`,
 	nextSleep(c.forecasts()[0], `<a href="/forecast">次の睡眠</a>`),
 	r
 		? section(
@@ -223,7 +202,7 @@ ${panel(
 
 const sleep: Page = {
 	copy: COPY.pages.sleep,
-	ld: datasetLd,
+	ld: ({ data }) => datasetLd(data),
 	html: (c) => {
 		if (!c.data?.sleeps.length) return empty;
 		const range = rangeOf(c);
@@ -388,6 +367,7 @@ const calendar: Page = {
 
 const dataPage: Page = {
 	copy: COPY.pages.data,
+	ld: ({ data }) => datasetLd(data),
 	fixed: true,
 	html: () =>
 		`${intro(COPY.pages.data.title, COPY.pages.data.lead)}${panel(
@@ -523,6 +503,8 @@ function dayPage(date: string, c: Context): Page | null {
 	const i = list.findIndex((d) => d.date === date);
 	const day = list[i];
 	if (!day) return null;
+	const ja = `${+date.slice(0, 4)}年${+date.slice(5, 7)}月${+date.slice(8)}日`;
+	const average = stats(list, 30).averageMinutes;
 	const title = `${md(date)}（${weekday(date)}）`;
 	const go = (d: Day | undefined, label: string) =>
 		d ? `<a href="/sleep/${d.date}">${label} ${md(d.date)}</a>` : "<span></span>";
@@ -533,7 +515,14 @@ function dayPage(date: string, c: Context): Page | null {
 		["その前に起きていた", s.awakeBefore === null ? "–" : hm(s.awakeBefore)],
 	]);
 	return {
-		copy: { title, description: `${date} ${duration(day.minutes)}。${COPY.pages.day.description}` },
+		copy: {
+			title,
+			seo: `${ja}の睡眠時間${day.minutes ? ` ${duration(day.minutes)}` : ""}`,
+			description: day.minutes
+				? `${ja}は${day.sleeps.map((s) => `${clock(s.start)}に寝て${clock(s.end)}に起き`).join("、")}、睡眠時間は${duration(day.minutes)}でした。直近30日の平均${duration(average)}より${duration(Math.abs(day.minutes - average))}${day.minutes < average ? "短め" : "長め"}です。`
+				: `${ja}に起きた睡眠の記録はありません。`,
+		},
+		hidden: !day.minutes,
 		html: () =>
 			`${intro(title, day.minutes ? duration(day.minutes) : ui.noRecord)}${panel(
 				`<section class="wide one"><div class="track">${lane(date, c.data!)}</div>${TICKS}${save(`day/${date}`)}</section>`,
@@ -561,25 +550,42 @@ export function find(path: string, c: Context): Page | null {
 	return date ? dayPage(date, c) : null;
 }
 
-export const renderHtml = (path: string, page: Page, c: Context) =>
-	shell({
+export function renderHtml(path: string, page: Page, c: Context) {
+	const { description, title, seo } = page.copy;
+	return shell({
 		path,
-		title: page.copy.title,
-		description: page.copy.description,
+		title: seo ?? title,
+		description,
 		body: page.html(c),
 		alternate: path === "/" ? "/index.md" : `${path}.md`,
 		version: c.data ? Date.parse(c.data.updatedAt) : null,
 		summary: page.summary?.(c),
-		ld: {
-			"@context": "https://schema.org",
-			"@type": "WebPage",
-			name: page.copy.title,
-			description: page.copy.description,
-			url: SITE + path,
-			inLanguage: "ja",
-			...page.ld?.(c),
-		},
+		index: !page.hidden,
+		ld: graph({
+			path,
+			name: title,
+			description,
+			image: SITE + imagePath(path),
+			modified: page.fixed ? DOCS_UPDATED : (c.data?.updatedAt ?? null),
+			about: page.ld?.(c),
+		}),
 	});
+}
+
+export const renderMissing = () =>
+	shell({
+		path: "/404",
+		title: "ページが見つかりません",
+		description: "このURLのページはありません。",
+		body:
+			intro("ページが見つかりません", "URLを確かめるか、下のページから探してください。") + links(),
+		alternate: "/sitemap.md",
+		version: null,
+		index: false,
+		ld: { "@context": "https://schema.org", "@type": "WebPage", name: "404" },
+	})
+		// ない場所を正規の URL や画像として示さない
+		.replace(/<link rel="canonical"[^>]*>\n|<meta property="og:(?:url|image)[^>]*>\n/g, "");
 
 /** 自分で全文を作るページ (トップ、記録、API) はそのまま、ほかは見出しを付ける */
 export function renderMd(path: string, page: Page, c: Context): string {

@@ -94,7 +94,11 @@ it("negotiates HTML and Markdown", async () => {
 		accept: "*/*",
 	});
 	expect(preview.headers.get("content-type")).toContain("text/html");
-	expect((await get("/nope")).status).toBe(404);
+	const missing = await get("/nope");
+	expect(missing.status).toBe(404);
+	const lost = await missing.text();
+	expect(lost).toContain("noindex,follow");
+	expect(lost).not.toMatch(/canonical|og:image/);
 });
 
 it("speaks MCP and A2A", async () => {
@@ -170,10 +174,16 @@ it("serves the CLI and the same skill as the repository", async () => {
 it("serves every page as HTML and Markdown, with one title each", async () => {
 	const map = await (await get("/sitemap.xml")).text();
 	const paths = [...map.matchAll(/<loc>https:\/\/[^/]+([^<]*)<\/loc>/g)].map((m) => m[1]!);
-	expect(paths).toHaveLength(11);
+	// 記録のある日も載る
+	expect(paths).toContain("/sleep/2026-01-14");
+	expect(paths).not.toContain("/sleep/2026-01-13");
 	const titles = new Set<string>();
 	const images = new Set<string>();
-	for (const path of [...paths, "/sleep/2026-01-14", "/sleep/2026-01-13"]) {
+	for (const path of [
+		...paths.filter((p) => !/^\/sleep\/./.test(p)),
+		"/sleep/2026-01-14",
+		"/sleep/2026-01-13",
+	]) {
 		const res = await get(path);
 		expect(res.status, path).toBe(200);
 		const page = await res.text();
@@ -233,4 +243,43 @@ it("serves every page as HTML and Markdown, with one title each", async () => {
 		expect((await get(path)).status, path).toBe(404);
 	for (const path of ["/sleep/2026-01-15", "/sleep/2026-02-31", "/sleep/x", "/forecast/x"])
 		expect((await get(path)).status, path).toBe(404);
+});
+
+it("tells search engines what to index, once per page", async () => {
+	for (const [path, to] of [
+		["/sleep/", "/sleep"],
+		["/index.html?a=1", "/?a=1"],
+	] as const) {
+		const res = await exports.default.fetch(S + path, { redirect: "manual" });
+		expect([res.status, res.headers.get("location")], path).toEqual([301, S + to]);
+	}
+	const http = await exports.default.fetch("http://sleep.1zworks.com/sleep", {
+		redirect: "manual",
+	});
+	expect(http.headers.get("location")).toBe(`${S}/sleep`);
+
+	const day = await (await get("/sleep/2026-01-14")).text();
+	expect(day).toContain("index,follow");
+	expect(day).toMatch(/<title>2026年1月14日の睡眠時間 [^<]+ \| 1zsleep<\/title>/);
+	const { "@graph": nodes } = JSON.parse(day.match(/ld\+json">([\s\S]*?)<\/script>/)![1]!);
+	const crumbs = nodes.find((n: { "@type": string }) => n["@type"] === "BreadcrumbList");
+	expect(crumbs.itemListElement.map((i: { item: string }) => i.item)).toEqual([
+		`${S}/`,
+		`${S}/sleep`,
+		`${S}/sleep/2026-01-14`,
+	]);
+	expect(await (await get("/sleep/2026-01-13")).text()).toContain("noindex,follow");
+	expect((await get("/api/latest")).headers.get("x-robots-tag")).toBe("noindex");
+	expect((await get("/nope")).status).toBe(404);
+
+	for (const [path, type, magic] of [
+		["/favicon.ico", "image/x-icon", [0, 0, 1, 0]],
+		["/apple-touch-icon.png", "image/png", [137, 80, 78, 71]],
+		["/fonts/geist.woff2", "font/woff2", [119, 79, 70, 50]],
+	] as const) {
+		const res = await get(path);
+		expect(res.headers.get("content-type"), path).toBe(type);
+		expect([...new Uint8Array(await res.arrayBuffer()).slice(0, 4)], path).toEqual(magic);
+	}
+	expect(await (await get("/manifest.webmanifest")).json()).toMatchObject({ name: "1zsleep" });
 });

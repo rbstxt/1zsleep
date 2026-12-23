@@ -3,7 +3,7 @@ import {
 	createScheduledController,
 	waitOnExecutionContext,
 } from "cloudflare:test";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { addLights, load } from "../src/data.ts";
 import worker from "../src/index.ts";
 
@@ -18,7 +18,15 @@ it("publishes at midnight, and not before", async () => {
 		cron: "0 15 * * *",
 		scheduledTime: new Date("2026-01-14T15:00:00Z"),
 	});
+	// 検索エンジンへの通知は実際には送らない。失敗しても公開は済む
+	const ping = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
 	await worker.scheduled(event);
+	expect(JSON.parse(ping.mock.calls[0]![1]!.body as string).urlList).toEqual(
+		["/", "/sleep", "/rhythm", "/forecast", "/sleep/2026-01-14"].map(
+			(p) => `https://sleep.1zworks.com${p}`,
+		),
+	);
+	ping.mockRestore();
 	await waitOnExecutionContext(ctx);
 	expect(await load()).toMatchObject({
 		updatedAt: "2026-01-14T15:00:00.000Z",
