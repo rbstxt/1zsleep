@@ -1,5 +1,5 @@
 import COPY from "./copy.json";
-import { renderFooter, WORDMARK } from "./footer.ts";
+import { renderFooter } from "./footer.ts";
 import { imagePath } from "./seo.ts";
 import { SEARCH_HELP, SITE } from "./site.ts";
 
@@ -22,8 +22,8 @@ small{font-size:.75rem;color:var(--dim)}
 .top nav,.seg{display:flex;gap:1.25rem}.top nav a,.seg a{color:var(--dim);padding:.25rem 0}
 .top a:hover,.seg a:hover{text-decoration:none}@media(hover:hover){.top nav a:hover,.seg a:hover{color:var(--fg)}}
 .top nav a[aria-current],.seg a[aria-current]{color:var(--fg);box-shadow:0 1px var(--fg)}
-.top>a{display:flex;align-items:center;gap:.625rem;margin-right:auto}
-.top svg{width:1rem;height:1.25rem}.top .word{width:4.875rem;height:1.5rem;margin-top:.1875rem;fill:currentColor}
+.top>a{display:flex;align-items:center;gap:.625rem;margin-right:auto;font-weight:500}
+.top svg{width:1rem;height:1.25rem}
 main{padding-block:clamp(1.75rem,5vw,3.5rem) 4rem}
 h1,h2{margin:0;font-weight:500}
 h1{font-size:clamp(1.75rem,5vw,2.25rem);line-height:1.2;letter-spacing:-.03em}
@@ -110,7 +110,7 @@ footer{padding-bottom:2.5rem;font-size:.875rem}
 .map h2{margin-bottom:.5rem;color:var(--dim);font-size:.8125rem;font-weight:400}
 .map ul{padding:0;list-style:none;white-space:nowrap}.map li a{display:inline-flex;align-items:center;gap:.25rem;padding:.1875rem 0}
 .map li svg,.end svg{width:.875rem;height:.875rem;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.mark{display:block;width:6.5rem}.mark svg{display:block;fill:currentColor}
+.mark{font-size:1.75rem;font-weight:500;line-height:1.2;letter-spacing:-.03em}.mark:hover{text-decoration:none}
 .social{display:flex;gap:.25rem;margin:.75rem 0 0 -.5625rem}.social a{display:grid;place-items:center;width:2.25rem;height:2.25rem;color:var(--dim)}.social a:hover{color:var(--fg)}.social svg{width:1.125rem;fill:currentColor}
 .end i{font:1em system-ui,sans-serif}.end{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.5rem;margin-top:3rem;color:var(--dim);font-size:.8125rem}
 .end a{display:inline-flex;align-items:center;gap:.375rem;margin-left:auto;padding:.25rem 0}.end a:hover{color:var(--fg);text-decoration:none}.end svg{stroke:currentColor}
@@ -215,7 +215,7 @@ ${FONT}
 <script src="/webmcp.js" defer></script>
 </head>
 <body>
-<header class="top"><a href="/" aria-label="1zsleep">${LOGO}${WORDMARK}</a><nav aria-label="メイン">${nav}</nav></header>
+<header class="top"><a href="/">${LOGO}1zsleep</a><nav aria-label="メイン">${nav}</nav></header>
 <main>
 ${p.body}
 </main>
