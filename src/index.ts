@@ -59,7 +59,7 @@ const AI_BOTS = [
 	"CCBot",
 	"Bytespider",
 ];
-const RULES = "Content-Signal: search=yes, ai-input=yes, ai-train=no\nAllow: /";
+const RULES = "Content-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /";
 const ROBOTS = `User-agent: *\n${RULES}\n\n${AI_BOTS.map((b) => `User-agent: ${b}`).join("\n")}\n${RULES}\n\nSitemap: ${SITE}/sitemap.xml\nAgentmap: ${SITE}/.well-known/ai-catalog.json\n`;
 
 function send(
