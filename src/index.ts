@@ -264,10 +264,6 @@ async function route(req: Request): Promise<Response> {
 			return json(
 				agents.getForecastHistory(await load(), url.searchParams.get("method") ?? ADOPTED),
 			);
-		case "/og.png":
-			return new Response(await ogImage(await load()), {
-				headers: { "content-type": "image/png", "cache-control": "public, max-age=3600", ...CORS },
-			});
 		case "/api/health": {
 			const data = await load();
 			const status = !data
@@ -321,6 +317,15 @@ async function route(req: Request): Promise<Response> {
 			});
 		case "/.well-known/agent-skills/read-sleep/SKILL.md":
 			return markdown(agents.SKILL);
+	}
+	const og = path.match(/^\/og(\/.+)?\.png$/);
+	if (og) {
+		const data = await load();
+		const image = await ogImage(og[1] ?? "/", data, () => agents.forecasts(data));
+		if (!image) return error(404, "not_found", `Not found. See ${SITE}/llms.txt`);
+		return new Response(image, {
+			headers: { "content-type": "image/png", "cache-control": "public, max-age=3600", ...CORS },
+		});
 	}
 	const page = await human(req, url);
 	if (page) return page;

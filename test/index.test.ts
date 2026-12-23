@@ -169,6 +169,7 @@ it("serves every page as HTML and Markdown, with one title each", async () => {
 	const paths = [...map.matchAll(/<loc>https:\/\/[^/]+([^<]*)<\/loc>/g)].map((m) => m[1]!);
 	expect(paths).toHaveLength(11);
 	const titles = new Set<string>();
+	const images = new Set<string>();
 	for (const path of [...paths, "/sleep/2026-01-14", "/sleep/2026-01-13"]) {
 		const res = await get(path);
 		expect(res.status, path).toBe(200);
@@ -179,11 +180,18 @@ it("serves every page as HTML and Markdown, with one title each", async () => {
 		// API の例にある日付は、このテストの記録にはない
 		for (const [, href] of page.matchAll(/href="(\/(?!api\/days\/)[^"#]*)"/g))
 			expect((await get(href!.replaceAll("&amp;", "&"))).status, `${path} → ${href}`).toBe(200);
+		const image = page.match(/property="og:image" content="https:\/\/[^/]+([^"]+)"/)![1]!;
+		const png = await get(image);
+		expect(png.headers.get("content-type"), image).toBe("image/png");
+		images.add(JSON.stringify([...new Uint8Array(await png.arrayBuffer())]));
 		const md = await get(path === "/" ? "/index.md" : `${path}.md`);
 		expect(md.headers.get("content-type"), path).toContain("text/markdown");
 		expect(await md.text(), path).toMatch(/^---\ntitle: [\s\S]*\n# /);
 	}
 	expect(titles.size).toBe(13);
+	expect(images.size).toBe(13);
+	for (const path of ["/og/x.png", "/og/sleep/2026-02-31.png"])
+		expect((await get(path)).status, path).toBe(404);
 	for (const path of ["/sleep/2026-01-15", "/sleep/2026-02-31", "/sleep/x", "/forecast/x"])
 		expect((await get(path)).status, path).toBe(404);
 });

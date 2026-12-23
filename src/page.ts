@@ -66,7 +66,8 @@ tbody tr:hover,tr:target{background:var(--fill)}
 .track{position:relative;width:52%}
 .track::before{content:"";position:absolute;inset:0 0 0 2rem;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 25%);border-right:1px solid var(--line)}
 .lane{position:absolute;inset:.375rem 0 .375rem 2rem}
-.lane i{position:absolute;top:0;bottom:0;min-width:2px;background:var(--fg)}
+.lane i{position:absolute;top:calc(100%/var(--n,1)*var(--i,0) + var(--gap,0px));height:calc(100%/var(--n,1) - 2*var(--gap,0px));min-width:2px;background:var(--fg)}
+.lane[style]{--gap:1.5px}.lane .over{opacity:.35}
 .intro{margin-bottom:1.5rem}.intro h1{font-size:clamp(1.75rem,6vw,2.5rem);padding:0}.intro p{margin:.25rem 0 0;color:var(--dim)}
 .more{color:var(--dim);font-size:.8125rem}
 .next h2 a::after,.head h2 a::after{content:" ›";color:var(--dim)}
@@ -104,6 +105,7 @@ main{padding-inline:1rem}.top{padding:.75rem 1rem 0}
 dl,.measures{grid-template-columns:1fr 1fr}.top{flex-wrap:wrap}.top nav{width:100%;overflow-x:auto;gap:1.25rem;white-space:nowrap}.compare{--name:7.5rem;font-size:.75rem}.left th code{white-space:normal}.compare .plot i{top:.625rem;bottom:.625rem}
 .w{display:none}.m{display:block;font-size:.75rem;color:var(--dim)}
 .cols .alt{display:none}
+tbody .track .lane{top:auto;bottom:.375rem;height:calc(var(--n,1)*1.125rem)}
 .track{width:50%}.track::before,.lane{left:1rem}.ticks{margin-left:1rem}
 }
 `;
@@ -166,7 +168,8 @@ export function shell(p: Shell): string {
 <meta property="og:description" content="${esc(p.summary ?? p.description)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="${SITE}${p.path}">
-<meta property="og:image" content="${SITE}/og.png${p.version ? `?v=${p.version}` : ""}">
+<meta property="og:image" content="${SITE}${p.path === "/" ? "/og" : `/og${p.path}`}.png${p.version ? `?v=${p.version}` : ""}">
+<meta property="og:image:alt" content="${title}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">

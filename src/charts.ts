@@ -1,4 +1,4 @@
-import { clock, type Data, type Day, DAY, dayStart, duration, HOUR, jst } from "./data.ts";
+import { clock, type Data, type Day, DAY, dayOf, dayStart, duration, HOUR, jst } from "./data.ts";
 import type { MethodForecast } from "./forecast.ts";
 import type { Rhythm } from "./rhythm.ts";
 
@@ -11,24 +11,29 @@ export const pct = (n: number) => `${+(n * 100).toFixed(2)}%`;
 /** 2026-12-24T04:30 → 12/24 */
 export const md = (iso: string) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
 
-/** 1日を18:00から24時間の帯にして、寝ていた時間を塗る */
-export function lane(date: string, data: Data): string {
+/** 1日を18:00から24時間の帯にして、寝ていた時間を塗る。翌日の記録に入る睡眠は薄くする。lines なら1回ごとに段を分け、時刻の行とそろえる */
+export function lane(date: string, data: Data, lines = false): string {
 	const from = dayStart(date);
+	const own = data.sleeps.filter((s) => dayOf(Date.parse(s.end)) === date);
+	const n = lines ? Math.max(1, own.length) : 1;
 	const bars = data.sleeps
 		.map((s) => {
 			const a = Math.max(Date.parse(s.start), from);
 			const b = Math.min(Date.parse(s.end), from + DAY);
 			if (b <= a) return "";
-			return `<i${s.estimated ? ' class="est" title="推定"' : ""} style="left:${pct((a - from) / DAY)};width:${pct((b - a) / DAY)}"></i>`;
+			const at = own.indexOf(s);
+			const cls = [s.estimated && "est", at < 0 && "over"].filter(Boolean).join(" ");
+			const line = n > 1 ? `;--i:${at < 0 ? n - 1 : at}` : "";
+			return `<i${cls ? ` class="${cls}"` : ""}${s.estimated ? ' title="推定"' : ""} style="left:${pct((a - from) / DAY)};width:${pct((b - a) / DAY)}${line}"></i>`;
 		})
 		.join("");
-	return `<span class="lane">${bars}</span>`;
+	return `<span class="lane"${n > 1 ? ` style="--n:${n}"` : ""}>${bars}</span>`;
 }
 export const TICKS = `<span class="ticks"><b style="left:0">18</b><b style="left:25%">0</b><b style="left:50%">6</b><b style="left:75%">12</b><b style="left:100%">18</b></span>`;
 
 function row(day: Day, data: Data): string {
 	const cell = (f: (s: Day["sleeps"][number]) => string) => day.sleeps.map(f).join("<br>") || "–";
-	return `<tr><th scope="row"><a href="/sleep/${day.date}"><time datetime="${day.date}">${md(day.date)} <small>${weekday(day.date)}</small></time></a><span class="m">${cell((s) => `${clock(s.start)}–${clock(s.end)}`)}</span></th><td class="w">${cell((s) => clock(s.start))}</td><td class="w">${cell((s) => clock(s.end))}</td><td class="track">${lane(day.date, data)}</td><td>${day.minutes ? hm(day.minutes) : "0"}</td><td class="w dim">${cell((s) => (s.awakeBefore === null ? "–" : hm(s.awakeBefore)))}</td></tr>`;
+	return `<tr><th scope="row"><a href="/sleep/${day.date}"><time datetime="${day.date}">${md(day.date)} <small>${weekday(day.date)}</small></time></a><span class="m">${cell((s) => `${clock(s.start)}–${clock(s.end)}`)}</span></th><td class="w">${cell((s) => clock(s.start))}</td><td class="w">${cell((s) => clock(s.end))}</td><td class="track">${lane(day.date, data, true)}</td><td>${day.minutes ? hm(day.minutes) : "0"}</td><td class="w dim">${cell((s) => (s.awakeBefore === null ? "–" : hm(s.awakeBefore)))}</td></tr>`;
 }
 export const records = (list: Day[], data: Data) =>
 	`<table><thead><tr><th scope="col"><span class="sr">日付</span></th><th scope="col" class="w">就寝</th><th scope="col" class="w">起床</th><th scope="col">${TICKS}</th><th scope="col">睡眠</th><th scope="col" class="w">起きていた</th></tr></thead>
