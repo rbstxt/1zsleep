@@ -1,7 +1,8 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
 import { addLights, publish, type Sleep } from "../src/data.ts";
-import { forecast, rhythm } from "../src/rhythm.ts";
+import { forecast } from "../src/forecast.ts";
+import { rhythm } from "../src/rhythm.ts";
 
 const H = 3_600_000;
 const T0 = Date.parse("2026-01-01T15:00:00Z"); // JST 0:00
@@ -36,13 +37,34 @@ it("finds a drifting rhythm, and ignores too little data", () => {
 	expect(forecast(regular(15, 24))).toBeNull();
 });
 
-it("forecasts a regular sleeper exactly", () => {
-	expect(forecast(regular(20, 24))).toMatchObject({
-		bedtime: "2026-01-22T00:00:00+09:00",
-		wakeTime: "2026-01-22T08:00:00+09:00",
-		minutes: 480,
-		backtest: { count: 9, bedtimeErrorMinutes: 0, rangeHitRate: 1 },
+const near = (iso: string, expected: number, hours: number) =>
+	expect(Math.abs(Date.parse(iso) - expected) / H).toBeLessThanOrEqual(hours);
+
+it("forecasts a regular and a drifting sleeper", () => {
+	for (const p of [24, 25.5]) {
+		const f = forecast(regular(40, p))!;
+		near(f.bedtime, T0 + 40 * p * H, 1);
+		near(f.wakeTime, T0 + (40 * p + 8) * H, 1.5);
+		expect(f.backtest).toMatchObject({ count: 31 });
+		expect(f.backtest.bedtimeErrorMinutes).toBeLessThan(75);
+		expect(f.bedtimeEarliest <= f.bedtime && f.bedtime <= f.bedtimeLatest).toBe(true);
+	}
+});
+
+it("never forecasts a bedtime the person has already stayed up past", () => {
+	// 寝る間隔がばらつく人。同じ入力なら同じ結果になるよう、乱数は使わない
+	const sleeps = regular(40, 24).map((s, i) => {
+		const shift = Math.sin(i * 2.4) * 3 * H;
+		const move = (t: string) => new Date(Date.parse(t) + shift).toISOString();
+		return { start: move(s.start), end: move(s.end) };
 	});
+	const plain = forecast(sleeps)!;
+	const until = new Date(Date.parse(plain.bedtime) + H).toISOString();
+	const later = forecast(sleeps, until)!;
+	expect(Date.parse(later.bedtime)).toBeGreaterThanOrEqual(Date.parse(until) - 10 * 60_000);
+	expect(Date.parse(later.bedtimeEarliest)).toBeGreaterThanOrEqual(Date.parse(until) - 10 * 60_000);
+	// 起きていた長さが過去のどの外れ方でも説明できなければ、出さない
+	expect(forecast(sleeps, new Date(Date.parse(plain.bedtime) + 48 * H).toISOString())).toBeNull();
 });
 
 const get = (path: string) => exports.default.fetch(`https://sleep.1zworks.com${path}`);

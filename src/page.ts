@@ -11,7 +11,8 @@ import {
 	recent,
 	stats,
 } from "./data.ts";
-import { type Forecast, forecast, type Rhythm, rhythm } from "./rhythm.ts";
+import { type Forecast, forecast } from "./forecast.ts";
+import { type Rhythm, rhythm } from "./rhythm.ts";
 import {
 	CLI_RUN,
 	DESCRIPTION,
@@ -169,7 +170,7 @@ const signed = (v: number, f: (n: number) => string) => `${v < 0 ? "−" : "+"}$
 function forecastHtml(f: Forecast | null): string {
 	if (!f) return "";
 	return `<section class="next"><h2>次の睡眠の予想</h2><p><span>${f.bedtime.slice(5, 10).replace("-", "/")}</span><b>${clock(f.bedtime)}–${clock(f.wakeTime)}</b><span>${hm(f.minutes)}</span></p>
-<small>就寝 ${clock(f.bedtimeEarliest)}〜${clock(f.bedtimeLatest)}、平均誤差 ${hm(f.backtest.bedtimeErrorMinutes)}（${f.backtest.count}回）</small></section>`;
+<small>就寝 ${clock(f.bedtimeEarliest)}〜${clock(f.bedtimeLatest)}、誤差 中央値${hm(f.backtest.bedtimeMedianErrorMinutes)}・平均${hm(f.backtest.bedtimeErrorMinutes)}（${f.backtest.count}回）</small></section>`;
 }
 
 /** 数理指標。言葉だけで伝わりにくいものは、触れると説明が出る */

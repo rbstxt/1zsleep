@@ -1,25 +1,29 @@
 import type { Sleep } from "./data.ts";
 
 /** ここの計算は時間 (h) で行い、出すときに分や時刻へ直す。t は JST の 0:00 が 24 の倍数になる時間 */
-type Span = { a: number; b: number };
+export type Span = { a: number; b: number };
 const H = 3_600_000;
 const JST = 9;
-const span = (s: Sleep): Span => ({
+export const span = (s: Sleep): Span => ({
 	a: Date.parse(s.start) / H + JST,
 	b: Date.parse(s.end) / H + JST,
 });
-const iso = (t: number) => {
+export const iso = (t: number) => {
 	const ms = Math.round(((t - JST) * H) / 600_000) * 600_000;
 	return `${new Date(ms + JST * H).toISOString().slice(0, 16)}:00+09:00`;
 };
-const round = (v: number, digits: number) => +v.toFixed(digits);
-const min = (h: number) => Math.round(h * 60);
-const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
-const mean = (v: number[]) => sum(v) / v.length;
+export const round = (v: number, digits: number) => +v.toFixed(digits);
+export const min = (h: number) => Math.round(h * 60);
+export const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+export const mean = (v: number[]) => sum(v) / v.length;
 const mod = (v: number, n: number) => ((v % n) + n) % n;
 
 /** 重みつき分位点。重みが同じなら普通の分位点 */
-function quantile(values: number[], q: number, weights: number[] = values.map(() => 1)): number {
+export function quantile(
+	values: number[],
+	q: number,
+	weights: number[] = values.map(() => 1),
+): number {
 	const pairs = values.map((v, i) => [v, weights[i]!] as const).toSorted((x, y) => x[0] - y[0]);
 	const goal = sum(weights) * q;
 	let seen = 0;
@@ -157,77 +161,4 @@ export function rhythm(sleeps: Sleep[]) {
 	};
 }
 
-// ---- 次の睡眠の予想 ----
-
-/** 起きた時刻、寝た長さ、その後に起きていた長さ、次に寝た長さ */
-type Step = { wake: number; slept: number; awake: number; next: number };
-
-/** 起きた時刻と直前の睡眠が今回に近い日ほど重くする。遠い日も少しだけ残す */
-function likeness(past: Step[], now: Pick<Step, "wake" | "slept">, clock: number, length: number) {
-	return past.map((s) => {
-		const d = mod(s.wake - now.wake, 24);
-		const x = Math.min(d, 24 - d) / clock;
-		const y = (s.slept - now.slept) / length;
-		return Math.exp(-(x * x + y * y) / 2) + 0.02;
-	});
-}
-function guess(past: Step[], now: Pick<Step, "wake" | "slept">) {
-	const w = likeness(past, now, 4, 1.5);
-	const awake = past.map((s) => s.awake);
-	const next = past.map((s) => s.next);
-	const v = likeness(past, now, 6, 3);
-	return {
-		awake: [0.1, 0.5, 0.9].map((q) => quantile(awake, q, w)) as [number, number, number],
-		next: [0.1, 0.5, 0.9].map((q) => quantile(next, q, v)) as [number, number, number],
-	};
-}
-
-export type Forecast = NonNullable<ReturnType<typeof forecast>>;
-
-export function forecast(sleeps: Sleep[]) {
-	// 答え合わせに要る件数に届くまでは出さない
-	if (sleeps.length <= MIN_SLEEPS + 5) return null;
-	const spans = sleeps.map(span);
-	const steps = spans.slice(1).map((s, i) => ({
-		wake: spans[i]!.b,
-		slept: spans[i]!.b - spans[i]!.a,
-		awake: s.a - spans[i]!.b,
-		next: s.b - s.a,
-	}));
-	const last = spans.at(-1)!;
-	const { awake, next } = guess(steps, { wake: last.b, slept: last.b - last.a });
-
-	// その時点までの記録だけで予想し直して、実際と比べる
-	const tests = steps.slice(MIN_SLEEPS).map((s, i) => {
-		const past = steps.slice(0, MIN_SLEEPS + i);
-		const g = guess(past, s);
-		return {
-			bed: Math.abs(g.awake[1] - s.awake),
-			length: Math.abs(g.next[1] - s.next),
-			plain: Math.abs(
-				quantile(
-					past.map((p) => p.awake),
-					0.5,
-				) - s.awake,
-			),
-			inside: g.awake[0] <= s.awake && s.awake <= g.awake[2] ? 1 : 0,
-		};
-	});
-	const bed = last.b + awake[1];
-	return {
-		bedtime: iso(bed),
-		bedtimeEarliest: iso(last.b + awake[0]),
-		bedtimeLatest: iso(last.b + awake[2]),
-		wakeTime: iso(bed + next[1]),
-		minutes: Math.round((next[1] * 60) / 10) * 10,
-		minutesLow: Math.round((next[0] * 60) / 10) * 10,
-		minutesHigh: Math.round((next[2] * 60) / 10) * 10,
-		backtest: {
-			count: tests.length,
-			bedtimeErrorMinutes: min(mean(tests.map((t) => t.bed))),
-			plainMedianErrorMinutes: min(mean(tests.map((t) => t.plain))),
-			minutesError: min(mean(tests.map((t) => t.length))),
-			rangeHitRate: round(mean(tests.map((t) => t.inside)), 2),
-		},
-	};
-}
+export { type Forecast, forecast } from "./forecast.ts";
