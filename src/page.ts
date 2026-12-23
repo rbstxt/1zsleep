@@ -1,5 +1,5 @@
 import COPY from "./copy.json";
-import { renderFooter } from "./footer.ts";
+import { renderFooter, WORDMARK } from "./footer.ts";
 import { imagePath } from "./seo.ts";
 import { SEARCH_HELP, SITE } from "./site.ts";
 
@@ -22,8 +22,8 @@ small{font-size:.75rem;color:var(--dim)}
 .top nav,.seg{display:flex;gap:1.25rem}.top nav a,.seg a{color:var(--dim);padding:.25rem 0}
 .top a:hover,.seg a:hover{text-decoration:none}@media(hover:hover){.top nav a:hover,.seg a:hover{color:var(--fg)}}
 .top nav a[aria-current],.seg a[aria-current]{color:var(--fg);box-shadow:0 1px var(--fg)}
-.top>a{display:flex;align-items:center;gap:.625rem;margin-right:auto;font-weight:500}
-.top svg{width:1rem;height:1.25rem}
+.top>a{display:flex;align-items:center;gap:.625rem;margin-right:auto}
+.top svg{width:1rem;height:1.25rem}.top .word{width:4.875rem;height:1.5rem;margin-top:.1875rem;fill:currentColor}
 main{padding-block:clamp(1.75rem,5vw,3.5rem) 4rem}
 h1,h2{margin:0;font-weight:500}
 h1{font-size:clamp(1.75rem,5vw,2.25rem);line-height:1.2;letter-spacing:-.03em}
@@ -215,7 +215,7 @@ ${FONT}
 <script src="/webmcp.js" defer></script>
 </head>
 <body>
-<header class="top"><a href="/">${LOGO}1zsleep</a><nav aria-label="メイン">${nav}</nav></header>
+<header class="top"><a href="/" aria-label="1zsleep">${LOGO}${WORDMARK}</a><nav aria-label="メイン">${nav}</nav></header>
 <main>
 ${p.body}
 </main>
